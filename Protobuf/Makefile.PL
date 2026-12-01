@@ -763,7 +763,7 @@ sub MY::fixin {
 WriteMakefile(
     NAME              => 'Protobuf',
     VERSION           => $VERSION,
-    MIN_PERL_VERSION  => '0.12',
+    MIN_PERL_VERSION  => '5.012',
     EXE_FILES         => ($is_win32 ? ['bin/protoc-gen-perl-pb.exe'] : ['bin/protoc-gen-perl-pb']),
     MAN1PODS          => {},
     ABSTRACT          => 'High-performance Protocol Buffers implementation using upb',

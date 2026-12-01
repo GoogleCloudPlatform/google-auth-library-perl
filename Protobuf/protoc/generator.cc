@@ -388,6 +388,50 @@ std::string PerlCodeGenerator::GenerateModule(
         "Base64::decode_base64($descriptor_b64));\n";
   ss << "}\n\n";
 
+  // Top-level enum definitions
+  std::stringstream pod_enums;
+  size_t top_enum_count;
+  const proto2_EnumDescriptorProto* const* top_enums =
+      proto2_FileDescriptorProto_enum_type(file_proto, &top_enum_count);
+  for (size_t i = 0; i < top_enum_count; i++) {
+    const proto2_EnumDescriptorProto* e = top_enums[i];
+    upb_StringView e_name_sv = proto2_EnumDescriptorProto_name(e);
+    absl::string_view e_name(e_name_sv.data, e_name_sv.size);
+    std::string enum_pkg = absl::StrCat(package_name_, "::", e_name);
+
+    ss << "# === Enum: " << enum_pkg << " ===\n";
+    ss << "{\n    package " << enum_pkg << ";\n    use constant {\n";
+    size_t val_count;
+    const proto2_EnumValueDescriptorProto* const* values =
+        proto2_EnumDescriptorProto_value(e, &val_count);
+    for (size_t k = 0; k < val_count; k++) {
+      const proto2_EnumValueDescriptorProto* ev = values[k];
+      upb_StringView ev_name_sv = proto2_EnumValueDescriptorProto_name(ev);
+      int ev_num = proto2_EnumValueDescriptorProto_number(ev);
+      ss << "        " << absl::string_view(ev_name_sv.data, ev_name_sv.size)
+         << " => " << ev_num << ",\n";
+    }
+    ss << "    };\n}\n\n";
+
+    pod_enums << "=head2 " << enum_pkg << "\n\n";
+    pod_enums << "Enum values are exposed as constants in C<" << enum_pkg
+              << "> (e.g. C<" << enum_pkg << "::";
+    if (val_count > 0) {
+      upb_StringView first_sv = proto2_EnumValueDescriptorProto_name(values[0]);
+      pod_enums << absl::string_view(first_sv.data, first_sv.size);
+    }
+    pod_enums << ">).\n\n=over 4\n\n";
+    for (size_t k = 0; k < val_count; k++) {
+      const proto2_EnumValueDescriptorProto* ev = values[k];
+      upb_StringView ev_name_sv = proto2_EnumValueDescriptorProto_name(ev);
+      absl::string_view ev_name(ev_name_sv.data, ev_name_sv.size);
+      int ev_num = proto2_EnumValueDescriptorProto_number(ev);
+      pod_enums << "=item * C<" << enum_pkg << "::" << ev_name << "> => C<"
+                << ev_num << ">\n\n";
+    }
+    pod_enums << "=back\n\n";
+  }
+
   ss << "# Message definitions\n\n";
 
   std::stringstream pod_messages;
@@ -473,10 +517,21 @@ std::string PerlCodeGenerator::GenerateModule(
       upb_StringView e_name_sv = proto2_EnumDescriptorProto_name(e);
       absl::string_view e_name(e_name_sv.data, e_name_sv.size);
 
-      ss << "# Enum: " << msg_name << "::" << e_name << "\n";
+      std::string enum_pkg =
+          absl::StrCat(package_name_, "::", msg_name, "::", e_name);
+      ss << "# Enum: " << enum_pkg << "\n";
+      ss << "{\n    package " << enum_pkg << ";\n    use constant {\n";
       size_t val_count;
       const proto2_EnumValueDescriptorProto* const* values =
           proto2_EnumDescriptorProto_value(e, &val_count);
+      for (size_t k = 0; k < val_count; k++) {
+        const proto2_EnumValueDescriptorProto* ev = values[k];
+        upb_StringView ev_name_sv = proto2_EnumValueDescriptorProto_name(ev);
+        int ev_num = proto2_EnumValueDescriptorProto_number(ev);
+        ss << "        " << absl::string_view(ev_name_sv.data, ev_name_sv.size)
+           << " => " << ev_num << ",\n";
+      }
+      ss << "    };\n}\n";
       for (size_t k = 0; k < val_count; k++) {
         const proto2_EnumValueDescriptorProto* ev = values[k];
         upb_StringView ev_name_sv = proto2_EnumValueDescriptorProto_name(ev);
@@ -487,15 +542,22 @@ std::string PerlCodeGenerator::GenerateModule(
       }
       ss << "\n";
 
-      pod_messages << "=head3 Enum: " << msg_name << "::" << e_name << "\n\n";
-      pod_messages << "=over 4\n\n";
+      pod_messages << "=head3 Enum: " << enum_pkg << "\n\n";
+      pod_messages << "Enum values are exposed as constants in C<" << enum_pkg
+                   << "> (e.g. C<" << enum_pkg << "::";
+      if (val_count > 0) {
+        upb_StringView first_sv =
+            proto2_EnumValueDescriptorProto_name(values[0]);
+        pod_messages << absl::string_view(first_sv.data, first_sv.size);
+      }
+      pod_messages << ">).\n\n=over 4\n\n";
       for (size_t k = 0; k < val_count; k++) {
         const proto2_EnumValueDescriptorProto* ev = values[k];
         upb_StringView ev_name_sv = proto2_EnumValueDescriptorProto_name(ev);
         absl::string_view ev_name(ev_name_sv.data, ev_name_sv.size);
         int ev_num = proto2_EnumValueDescriptorProto_number(ev);
-        pod_messages << "=item * C<" << ev_name << "> => C<" << ev_num
-                     << ">\n\n";
+        pod_messages << "=item * C<" << enum_pkg << "::" << ev_name
+                     << "> => C<" << ev_num << ">\n\n";
       }
       pod_messages << "=back\n\n";
     }
@@ -645,6 +707,11 @@ std::string PerlCodeGenerator::GenerateModule(
   std::string srvs_pod = pod_services.str();
   if (!srvs_pod.empty()) {
     ss << "=head1 SERVICES\n\n" << srvs_pod;
+  }
+
+  std::string enums_pod = pod_enums.str();
+  if (!enums_pod.empty()) {
+    ss << "=head1 ENUMS\n\n" << enums_pod;
   }
 
   std::string msgs_pod = pod_messages.str();

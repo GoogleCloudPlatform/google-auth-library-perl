@@ -1,6 +1,6 @@
 Revision history for Google::gRPC
 
-0.11    2026-11-25
+0.101   2026-11-25
     - Google::gRPC::Server protocol compliance & robustness fixes (contributed by Dean Hamstead):
       - Send grpc-status/grpc-message in HTTP/2 trailers (or Trailers-Only for errors) with flow-control ordering via Google::gRPC::Server::Session.
       - Update Google::gRPC::Engine::PP to dispatch trailing HEADERS blocks to on_trailers.
