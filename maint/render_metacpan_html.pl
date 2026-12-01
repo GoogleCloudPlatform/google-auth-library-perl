@@ -4,11 +4,20 @@ use warnings;
 use File::Basename qw(dirname);
 use File::Find     qw(find);
 use File::Path     qw(make_path remove_tree);
+use Getopt::Long   qw(GetOptions);
 use MetaCPAN::Pod::XHTML;
+
+my $jobs   = $ENV{GALP_RENDER_JOBS}   || 1;
+my $resume = $ENV{GALP_RENDER_RESUME} || 0;
+GetOptions(
+    'jobs=i' => \$jobs,
+    'resume' => \$resume,
+) or die 'Usage: render_metacpan_html.pl [--jobs=N] [--resume] [out_dir] [extra_lib_dir]' . "\n";
+$jobs = 1 if $jobs < 1;
 
 my $out_dir       = $ARGV[0] || $ENV{GALP_RENDERED_DIR} || 'tmp/rendered';
 my $extra_lib_dir = $ARGV[1] || $ENV{GALP_EXTRA_LIB_DIR} || '';
-remove_tree($out_dir) if -d $out_dir;
+remove_tree($out_dir) if !$resume && -d $out_dir;
 make_path($out_dir);
 
 my @dists = qw(
@@ -80,10 +89,18 @@ a:hover { text-decoration: underline; }
 #index { background: #f8f9fa; border: 1px solid #dee2e6; border-radius: 6px; padding: 1rem 1.5rem; margin-bottom: 2rem; }
 CSS
 
-my %by_dist;
-my $rendered_count = 0;
-
+my @todo;
+my %dirs_to_create;
 for my $item (@sources) {
+    my $dest = $out_dir . '/' . $item->[1];
+    next if $resume && -s $dest;
+    $dirs_to_create{ dirname($dest) } = 1;
+    push @todo, $item;
+}
+make_path(keys %dirs_to_create) if %dirs_to_create;
+
+my $render_one = sub {
+    my ($item) = @_;
     my ($src, $rel_out, $title, $dist) = @$item;
 
     my $parser = MetaCPAN::Pod::XHTML->new();
@@ -101,7 +118,7 @@ for my $item (@sources) {
     my $html = '';
     $parser->output_string(\$html);
     $parser->parse_file($src);
-    next unless $parser->content_seen;
+    return unless $parser->content_seen;
 
     $html =~ s{href="https://metacpan\.org/pod/([^"#]+)(#[^"]*)?"}{
         my ($mod, $frag) = ($1, $2 // '');
@@ -109,11 +126,41 @@ for my $item (@sources) {
     }ge;
 
     my $dest = $out_dir . '/' . $rel_out;
-    make_path(dirname($dest));
     open my $fh, '>:encoding(UTF-8)', $dest or die 'Cannot write ' . $dest . ': ' . $!;
     print {$fh} $html;
     close $fh or die 'Cannot close ' . $dest . ': ' . $!;
+};
 
+if ($jobs <= 1 || @todo <= 1) {
+    $render_one->($_) for @todo;
+}
+else {
+    my $workers = $jobs < scalar(@todo) ? $jobs : scalar(@todo);
+    my @pids;
+    for my $w (0 .. $workers - 1) {
+        my $pid = fork();
+        die 'fork failed: ' . $! unless defined $pid;
+        if ($pid == 0) {
+            for (my $i = $w; $i < @todo; $i += $workers) {
+                $render_one->($todo[$i]);
+            }
+            exit 0;
+        }
+        push @pids, $pid;
+    }
+    my $failed = 0;
+    for my $pid (@pids) {
+        waitpid($pid, 0);
+        $failed++ if $? != 0;
+    }
+    die 'Parallel render failed in ' . $failed . ' worker(s)' . "\n" if $failed;
+}
+
+my %by_dist;
+my $rendered_count = 0;
+for my $item (@sources) {
+    my ($src, $rel_out, $title, $dist) = @$item;
+    next unless -s ($out_dir . '/' . $rel_out);
     push @{ $by_dist{$dist} }, '<li><a href="' . $rel_out . '">' . $title . '</a></li>';
     $rendered_count++;
 }
