@@ -33,33 +33,46 @@ my %PDL_TO_DTYPE = (
     sbyte    => 'I8',
 );
 
-sub safetensors_header {
-    my ($file) = @_;
-    croak 'Filename required' unless defined $file;
-    open my $fh, '<:raw', $file or croak "Cannot open '$file': $!";
+my $MAX_HEADER_LEN = 100 * 1024 * 1024; # 100 MB per safetensors spec
+my $MAX_SAFE_INT   = 9_007_199_254_740_991; # 2^53 - 1
+
+sub _read_header_fh {
+    my ($fh) = @_;
+    my $file_size = -s $fh;
+    croak 'Cannot determine safetensors file size' unless defined $file_size;
+    croak 'Truncated safetensors file' if $file_size < 8;
+
     my $len_buf;
     my $n = read($fh, $len_buf, 8);
     croak 'Truncated safetensors header length' unless defined $n && $n == 8;
     my $header_len = unpack('Q<', $len_buf);
+    croak "Safetensors header length $header_len exceeds 100 MB limit"
+        if $header_len > $MAX_HEADER_LEN;
+    croak "Safetensors header length $header_len exceeds file size"
+        if $header_len > $file_size - 8;
+
     my $json_buf;
     $n = read($fh, $json_buf, $header_len);
     croak 'Truncated safetensors JSON header' unless defined $n && $n == $header_len;
+    my $header = decode_json($json_buf);
+    croak 'Safetensors JSON header must be an object' unless ref($header) eq 'HASH';
+    return ($header, $header_len, $file_size);
+}
+
+sub safetensors_header {
+    my ($file) = @_;
+    croak 'Filename required' unless defined $file;
+    open my $fh, '<:raw', $file or croak "Cannot open '$file': $!";
+    my ($header) = _read_header_fh($fh);
     close $fh;
-    return decode_json($json_buf);
+    return $header;
 }
 
 sub rsafetensors {
     my ($file) = @_;
     croak 'Filename required' unless defined $file;
     open my $fh, '<:raw', $file or croak "Cannot open '$file': $!";
-    my $len_buf;
-    my $n = read($fh, $len_buf, 8);
-    croak 'Truncated safetensors header length' unless defined $n && $n == 8;
-    my $header_len = unpack('Q<', $len_buf);
-    my $json_buf;
-    $n = read($fh, $json_buf, $header_len);
-    croak 'Truncated safetensors JSON header' unless defined $n && $n == $header_len;
-    my $header = decode_json($json_buf);
+    my ($header, $header_len, $file_size) = _read_header_fh($fh);
 
     my $data_start = 8 + $header_len;
     my %tensors;
@@ -67,12 +80,38 @@ sub rsafetensors {
     for my $name (sort keys %{$header}) {
         next if $name eq '__metadata__';
         my $info = $header->{$name};
+        croak "Invalid tensor metadata for '$name'" unless ref($info) eq 'HASH';
         my $dtype = $info->{dtype} // croak "Missing dtype for '$name'";
         my $pdl_type = $DTYPE_TO_PDL{$dtype}
             // croak "Unsupported safetensors dtype '$dtype' for '$name'";
-        my $offsets = $info->{data_offsets} // croak "Missing data_offsets for '$name'";
+        my $offsets = $info->{data_offsets};
+        croak "Invalid data_offsets for '$name'"
+            unless ref($offsets) eq 'ARRAY' && scalar(@{$offsets}) == 2;
         my ($start, $end) = @{$offsets};
+        croak "Invalid data_offsets values for '$name'"
+            unless defined $start && defined $end
+                && $start =~ /\A\d+\z/ && $end =~ /\A\d+\z/
+                && $start <= $end;
+        croak "Tensor '$name' data_offsets exceed file size"
+            if $end > $file_size - $data_start;
         my $byte_len = $end - $start;
+
+        my $raw_shape = $info->{shape} // [];
+        croak "Invalid shape for '$name'" unless ref($raw_shape) eq 'ARRAY';
+        my $nelem = 1;
+        for my $d (@{$raw_shape}) {
+            croak "Invalid shape dimension for '$name'"
+                unless defined $d && $d =~ /\A\d+\z/;
+            croak "Shape overflow for '$name'"
+                if $d > 0 && $nelem > int($MAX_SAFE_INT / $d);
+            $nelem *= $d;
+        }
+        my $elem_bytes = PDL::Core::howbig($pdl_type);
+        croak "Byte size overflow for '$name'"
+            if $nelem > int($MAX_SAFE_INT / $elem_bytes);
+        my $expected_bytes = $nelem * $elem_bytes;
+        croak "Tensor '$name' data_offsets length ($byte_len) != expected ($expected_bytes)"
+            unless $byte_len == $expected_bytes;
 
         seek($fh, $data_start + $start, 0) or croak "seek failed: $!";
         my $raw = '';
@@ -80,8 +119,9 @@ sub rsafetensors {
             my $got = read($fh, $raw, $byte_len);
             croak "Truncated tensor data for '$name'" unless defined $got && $got == $byte_len;
         }
+        croak "Payload length mismatch for '$name'" unless length($raw) == $expected_bytes;
 
-        my @shape = reverse @{ $info->{shape} || [] };
+        my @shape = reverse @{$raw_shape};
         my $pdl = PDL->zeroes($pdl_type, @shape);
         ${ $pdl->get_dataref } = $raw;
         $pdl->upd_data;

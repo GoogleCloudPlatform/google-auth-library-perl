@@ -253,12 +253,19 @@ sub listen {
                 on_read => sub {
                     my ($hdl) = @_;
                     my $chunk = delete $hdl->{rbuf};
-                    $session->feed($chunk) if defined $chunk && length $chunk;
-                    while (defined(my $frame = $session->next_frame)) {
-                        $hdl->push_write($frame);
-                    }
-                    if ($session->shutdown) {
-                        $hdl->push_shutdown;
+                    eval {
+                        $session->feed($chunk) if defined $chunk && length $chunk;
+                        while (defined(my $frame = $session->next_frame)) {
+                            $hdl->push_write($frame);
+                        }
+                        if ($session->shutdown) {
+                            $hdl->push_shutdown;
+                        }
+                    };
+                    if ($@) {
+                        warn "Google::gRPC::Server connection error: $@";
+                        $hdl->destroy if $hdl;
+                        undef $handle;
                     }
                 },
             );

@@ -4,6 +4,7 @@ use strict;
 use warnings;
 use File::Spec;
 use File::Path qw(make_path);
+use File::Temp qw(tempdir);
 use File::Copy qw(copy);
 use File::Find;
 use Cwd qw(abs_path);
@@ -19,38 +20,17 @@ my $vendor_dir = File::Spec->catdir($perl_dir, 'vendor');
 # Check if we are in a Google3 dev environment
 my $is_google3 = ($perl_dir =~ m{^/google/src/cloud/});
 
-my $latest_tag;
-{
-    my $http = HTTP::Tiny->new();
-    my $url = 'https://api.github.com/repos/protocolbuffers/protobuf/tags';
-    my $response = $http->get($url);
+my $latest_tag = $ENV{PROTOBUF_TAG} || 'v29.3';
+die "Invalid pinned PROTOBUF_TAG '$latest_tag'"
+    unless $latest_tag =~ /\Av\d+\.\d+(?:\.\d+)?\z/;
 
-    die "Failed to fetch tags: $response->{status} $response->{reason}" unless $response->{success};
-
-    my $tags = decode_json($response->{content});
-
-    foreach my $tag (@$tags) {
-        my $name = $tag->{name};
-        # Exclude -rc, -dev, and any other non-standard suffixes
-        next if $name =~ /-(rc|dev)/;
-        # Ensure it looks like vX.Y or vX.Y.Z
-        next unless $name =~ /^v\d+\.\d+(\.\d+)?$/;
-        
-        $latest_tag = $name;
-        last;
-    }
-}
-
-die "No valid tag found" unless $latest_tag;
-
-print "Selected latest valid tag: $latest_tag\n";
+print "Using pinned protobuf tag: $latest_tag\n";
 
 my $version = $latest_tag;
 $version =~ s/^v//; # Remove 'v' prefix for directory name
 
 my $tarball_url = "https://github.com/protocolbuffers/protobuf/archive/refs/tags/$latest_tag.tar.gz";
-my $download_dir = '/tmp/upb_vendor_download';
-make_path($download_dir);
+my $download_dir = tempdir(CLEANUP => 1);
 
 my $tarball_path = File::Spec->catfile($download_dir, "$latest_tag.tar.gz");
 
@@ -61,8 +41,7 @@ my $dl_response = $http_dl->mirror($tarball_url, $tarball_path);
 die "Download failed: $dl_response->{status} $dl_response->{reason}" unless $dl_response->{success};
 
 print "Extracting...\n";
-my $cmd = "tar -xzf $tarball_path -C $download_dir";
-system($cmd) == 0 or die "Extraction failed: $!";
+system('tar', '-xzf', $tarball_path, '-C', $download_dir) == 0 or die "Extraction failed: $!";
 
 my $downloaded_root = File::Spec->catdir($download_dir, "protobuf-$version");
 

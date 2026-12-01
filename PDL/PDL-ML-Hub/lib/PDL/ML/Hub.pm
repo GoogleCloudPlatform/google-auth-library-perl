@@ -4,6 +4,7 @@ use 5.016;
 use strict;
 use warnings;
 use Carp qw(croak);
+use Cwd qw(abs_path);
 use File::Basename qw(dirname);
 use File::Path qw(make_path);
 use File::Spec;
@@ -80,21 +81,35 @@ sub auth_headers {
   return \%h;
 }
 
+sub _validate_segment {
+  my ($seg) = @_;
+  croak 'Invalid empty path segment in model hub URI'
+    if !defined $seg || !length $seg;
+  croak 'Invalid path segment containing NUL or backslash'
+    if $seg =~ /[\0\\]/;
+  croak "Path traversal segment '$seg' not allowed in model hub URI"
+    if $seg eq '.' || $seg eq '..' || $seg =~ m{^/} || $seg =~ m{^[A-Za-z]:};
+  return $seg;
+}
+
 sub cache_path {
   my ($self, $uri) = @_;
   my $p = ref($uri) eq 'HASH' ? $uri : $self->parse_uri($uri);
-  my $rel;
+  my @parts;
   if ($p->{provider} eq 'kaggle') {
-    $rel = File::Spec->catfile('kaggle', $p->{owner}, $p->{model}, $p->{framework}, $p->{variation}, $p->{file} || 'archive.tar.gz');
+    my @file_parts = length($p->{file}) ? split(m{/}, $p->{file}, -1) : ('archive.tar.gz');
+    @parts = ('kaggle', $p->{owner}, $p->{model}, $p->{framework}, $p->{variation}, @file_parts);
   } elsif ($p->{provider} eq 'gcs') {
-    $rel = File::Spec->catfile('gcs', $p->{bucket}, split m{/}, $p->{object});
+    @parts = ('gcs', $p->{bucket}, split(m{/}, $p->{object}, -1));
   } elsif ($p->{provider} eq 'huggingface') {
-    $rel = File::Spec->catfile('hf', split(m{/}, $p->{repo}), $p->{revision}, split(m{/}, $p->{file}));
+    @parts = ('hf', split(m{/}, $p->{repo}, -1), $p->{revision}, split(m{/}, $p->{file}, -1));
   } else {
-    (my $safe = $uri) =~ s{[^A-Za-z0-9._-]+}{_}g;
-    $rel = File::Spec->catfile('http', $safe);
+    my $raw = ref($uri) eq 'HASH' ? ($p->{url} // '') : $uri;
+    (my $safe = $raw) =~ s{[^A-Za-z0-9._-]+}{_}g;
+    @parts = ('http', $safe || 'download');
   }
-  return File::Spec->catfile($self->{cache_dir}, $rel);
+  _validate_segment($_) for @parts;
+  return File::Spec->catfile($self->{cache_dir}, @parts);
 }
 
 sub fetch {
@@ -103,7 +118,16 @@ sub fetch {
   my $dest   = $opts{dest} || $self->cache_path($parsed);
   return $dest if -f $dest && !$opts{force};
 
-  make_path(dirname($dest));
+  my $dest_dir = dirname($dest);
+  make_path($dest_dir);
+  if (!$opts{dest}) {
+    make_path($self->{cache_dir});
+    my $abs_cache = abs_path($self->{cache_dir});
+    my $abs_dir   = abs_path($dest_dir);
+    croak "Resolved cache path '$abs_dir' escapes cache_dir '$abs_cache'"
+      unless defined $abs_cache && defined $abs_dir
+          && ($abs_dir eq $abs_cache || index($abs_dir, "$abs_cache/") == 0 || index($abs_dir, "$abs_cache\\") == 0);
+  }
   my $url     = $self->resolve_url($parsed);
   my $headers = $self->auth_headers($parsed->{provider});
   my $res     = $self->{http}->mirror($url, $dest, { headers => $headers });
