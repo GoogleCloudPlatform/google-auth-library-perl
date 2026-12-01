@@ -1,5 +1,6 @@
 #include "arrow_bridge.h"
 
+#include <cstdint>
 #include <cstdlib>
 #include <cstring>
 #include <memory>
@@ -31,6 +32,23 @@ void pdl_arrow_table_free(PdlArrowTable* table) {
     std::free(table->columns);
     std::free(table->error);
     std::free(table);
+}
+
+static bool checked_buffer_slice(int64_t raw_buf_size,
+                                 int64_t base_offset,
+                                 int64_t elem_offset,
+                                 size_t stride_bytes,
+                                 size_t slice_bytes,
+                                 size_t* out_byte_offset) {
+    if (raw_buf_size < 0 || base_offset < 0 || elem_offset < 0) return false;
+    if (elem_offset > INT64_MAX - base_offset) return false;
+    uint64_t total_idx = static_cast<uint64_t>(base_offset) + static_cast<uint64_t>(elem_offset);
+    uint64_t buf_size = static_cast<uint64_t>(raw_buf_size);
+    if (stride_bytes > 0 && total_idx > buf_size / stride_bytes) return false;
+    uint64_t byte_offset = total_idx * stride_bytes;
+    if (slice_bytes > buf_size - byte_offset) return false;
+    *out_byte_offset = static_cast<size_t>(byte_offset);
+    return true;
 }
 
 static bool extract_numeric_column(const std::shared_ptr<arrow::ChunkedArray>& col,
@@ -80,14 +98,16 @@ static bool extract_numeric_column(const std::shared_ptr<arrow::ChunkedArray>& c
                     return false;
                 }
                 size_t child_elem = elem_size / 2;
-                int64_t start_idx = vdata->offset + fsl_arr->offset() * 2;
                 size_t nbytes = static_cast<size_t>(n) * elem_size;
-                if (start_idx < 0 || static_cast<size_t>(start_idx) * child_elem + nbytes > static_cast<size_t>(vdata->buffers[1]->size())) {
+                size_t byte_off = 0;
+                if (fsl_arr->offset() < 0 || fsl_arr->offset() > INT64_MAX / 2 ||
+                    !checked_buffer_slice(vdata->buffers[1]->size(), vdata->offset,
+                                          fsl_arr->offset() * 2, child_elem, nbytes, &byte_off)) {
                     std::free(buf);
                     *err = "Buffer bounds exceeded in complex column '" + name + "'";
                     return false;
                 }
-                const uint8_t* raw = vdata->buffers[1]->data() + (static_cast<size_t>(start_idx) * child_elem);
+                const uint8_t* raw = vdata->buffers[1]->data() + byte_off;
                 std::memcpy(buf + offset_bytes, raw, nbytes);
                 offset_bytes += nbytes;
             }
@@ -139,7 +159,7 @@ static bool extract_numeric_column(const std::shared_ptr<arrow::ChunkedArray>& c
                     return false;
                 }
                 size_t child_elem = elem_size / 2;
-                size_t buf_size = static_cast<size_t>(vdata->buffers[1]->size());
+                int64_t raw_buf_size = vdata->buffers[1]->size();
                 const uint8_t* base = vdata->buffers[1]->data();
                 for (int64_t i = 0; i < n; ++i) {
                     if (list_arr->value_length(i) != 2) {
@@ -147,13 +167,14 @@ static bool extract_numeric_column(const std::shared_ptr<arrow::ChunkedArray>& c
                         *err = "Variable-length list element != 2 in complex column '" + name + "'";
                         return false;
                     }
-                    int64_t start_idx = vdata->offset + list_arr->value_offset(i);
-                    if (start_idx < 0 || static_cast<size_t>(start_idx) * child_elem + elem_size > buf_size) {
+                    size_t byte_off = 0;
+                    if (!checked_buffer_slice(raw_buf_size, vdata->offset,
+                                              list_arr->value_offset(i), child_elem, elem_size, &byte_off)) {
                         std::free(buf);
                         *err = "Buffer bounds exceeded in complex list column '" + name + "'";
                         return false;
                     }
-                    std::memcpy(buf + offset_bytes, base + static_cast<size_t>(start_idx) * child_elem, elem_size);
+                    std::memcpy(buf + offset_bytes, base + byte_off, elem_size);
                     offset_bytes += elem_size;
                 }
             }
@@ -211,12 +232,13 @@ static bool extract_numeric_column(const std::shared_ptr<arrow::ChunkedArray>& c
             return false;
         }
         size_t nbytes = static_cast<size_t>(n) * elem_size;
-        if (data->offset < 0 || static_cast<size_t>(data->offset) * elem_size + nbytes > static_cast<size_t>(data->buffers[1]->size())) {
+        size_t byte_off = 0;
+        if (!checked_buffer_slice(data->buffers[1]->size(), data->offset, 0, elem_size, nbytes, &byte_off)) {
             std::free(buf);
             *err = "Buffer bounds exceeded in numeric column '" + name + "'";
             return false;
         }
-        const uint8_t* raw = data->buffers[1]->data() + (static_cast<size_t>(data->offset) * elem_size);
+        const uint8_t* raw = data->buffers[1]->data() + byte_off;
         std::memcpy(buf + offset_bytes, raw, nbytes);
         offset_bytes += nbytes;
     }
