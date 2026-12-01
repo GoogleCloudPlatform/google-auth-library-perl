@@ -226,4 +226,85 @@ subtest 'oversized unary request returns RESOURCE_EXHAUSTED without calling the 
     is($called, 0, 'handler not invoked for oversized request');
 };
 
+subtest 'malformed client bytes do not crash listen() event loop' => sub {
+    eval { require AnyEvent; require AnyEvent::Socket; require AnyEvent::Handle; 1 }
+        or plan skip_all => 'AnyEvent required for live listen() DoS test';
+
+    my $live_server = Google::gRPC::Server->new(host => '127.0.0.1', port => 0);
+    $live_server->register_service('probe.Svc', { Echo => sub { return 'ok:' . $_[0] } });
+    my $bound_port = $live_server->listen();
+    ok($bound_port > 0, 'server listening on ephemeral port ' . $bound_port);
+
+    # 1. Send garbage/corrupt bytes that violate HTTP/2 preface, verify server survives
+    my $bad_cv = AnyEvent->condvar;
+    my $bad_hdl;
+    AnyEvent::Socket::tcp_connect('127.0.0.1', $bound_port, sub {
+        my ($fh) = @_;
+        $bad_hdl = AnyEvent::Handle->new(
+            fh       => $fh,
+            on_eof   => sub { $bad_cv->send('eof') },
+            on_error => sub { $bad_cv->send('error') },
+            on_read  => sub { delete $_[0]->{rbuf} },
+        );
+        $bad_hdl->push_write("NOT_AN_HTTP2_PREFACE\x00\xff\xfe\r\n\r\n");
+    });
+    my $t1 = AnyEvent->timer(after => 2, cb => sub { $bad_cv->send('timeout') });
+    my $bad_res = $bad_cv->recv;
+    undef $t1;
+    $bad_hdl->destroy if $bad_hdl;
+    ok($bad_res eq 'eof' || $bad_res eq 'error', 'malformed client connection closed cleanly (' . $bad_res . ')');
+
+    # 2. Verify a subsequent valid gRPC request still succeeds on the same server
+    my $good_cv = AnyEvent->condvar;
+    my $resp_buf = '';
+    my $resp_trailers;
+    my $engine = Google::gRPC::Engine::PP->new(
+        on_data         => sub { $resp_buf .= $_[1]; 1 },
+        on_headers      => sub { 1 },
+        on_trailers     => sub { $resp_trailers = $_[1]; 1 },
+        on_stream_close => sub { $good_cv->send('closed') },
+    );
+    $engine->submit_request({
+        data    => Google::gRPC::Framing::pack_frame('alive'),
+        headers => [
+            ':authority'   => '127.0.0.1:' . $bound_port,
+            ':method'      => 'POST',
+            ':path'        => '/probe.Svc/Echo',
+            ':scheme'      => 'http',
+            'content-type' => 'application/grpc',
+            'te'           => 'trailers',
+        ],
+        end_stream => 1,
+    });
+    my $good_hdl;
+    AnyEvent::Socket::tcp_connect('127.0.0.1', $bound_port, sub {
+        my ($fh) = @_;
+        $good_hdl = AnyEvent::Handle->new(
+            fh       => $fh,
+            on_eof   => sub { $good_cv->send('eof') unless $good_cv->ready },
+            on_error => sub { $good_cv->send('error') unless $good_cv->ready },
+            on_read  => sub {
+                my ($h) = @_;
+                my $c = delete $h->{rbuf};
+                $engine->feed_input($c) if defined $c && length $c;
+                my $out = $engine->get_output();
+                $h->push_write($out) if defined $out && length $out;
+            },
+        );
+        my $init = $engine->get_output();
+        $good_hdl->push_write($init) if defined $init && length $init;
+    });
+    my $t2 = AnyEvent->timer(after => 3, cb => sub { $good_cv->send('timeout') unless $good_cv->ready });
+    my $good_res = $good_cv->recv;
+    undef $t2;
+    $good_hdl->destroy if $good_hdl;
+    $live_server->stop();
+
+    is($good_res, 'closed', 'subsequent valid gRPC call succeeded after malformed client');
+    my $tr = Google::gRPC::Framing::parse_trailers($resp_trailers);
+    is($tr->{status}, 0, 'subsequent call returned grpc-status 0');
+    my @msgs = Google::gRPC::Framing::unpack_frame(\$resp_buf);
+    is($msgs[0]{payload}, 'ok:alive', 'subsequent call payload matches');
+};
+
 done_testing();

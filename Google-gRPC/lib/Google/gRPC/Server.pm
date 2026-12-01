@@ -269,8 +269,16 @@ sub listen {
                     }
                 },
             );
-            while (defined(my $frame = $session->next_frame)) {
-                $handle->push_write($frame);
+            my $init_ok = eval {
+                while (defined(my $frame = $session->next_frame)) {
+                    $handle->push_write($frame);
+                }
+                1;
+            };
+            if (!$init_ok) {
+                warn 'Google::gRPC::Server initial frame error: ' . $@;
+                $handle->destroy if $handle;
+                undef $handle;
             }
         },
         sub {
