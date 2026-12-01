@@ -13,7 +13,7 @@ my $GRPC_CONTENT_TYPE = 'application/grpc';
 my $PERL_LOCATION_RE  = qr/ at \S+ line [0-9]+\.?\z/;
 my $TRAILER_NAMES     = 'grpc-status, grpc-message';
 
-our $VERSION = '0.11';
+our $VERSION = '0.111';
 
 has host => (
     is      => 'ro',
