@@ -5,10 +5,18 @@ use strict;
 use warnings;
 use parent qw(Alien::Base);
 
-our $VERSION = '0.001';
+our $VERSION = '0.002';
+
+sub Inline {
+  my ($self, $lang) = @_;
+  return if $lang ne 'C' && $lang ne 'CPP';
+  my $params = $self->SUPER::Inline($lang);
+  $params->{AUTO_INCLUDE} = '#include <torch/script.h>';
+  return $params;
+}
+
 
 1;
-
 __END__
 
 =head1 NAME
