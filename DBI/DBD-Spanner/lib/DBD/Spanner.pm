@@ -356,5 +356,227 @@ sub _watcher_remove {
     }
 }
 
+{
+    package DBD::Spanner::st;
+    use DBI;
+use constant DBI_HAS_ASYNC => defined(&DBI::is_wouldblock) ? 1 : 0;
+BEGIN {
+    DBI->import(':async') if DBI_HAS_ASYNC;
+}
+
+sub _is_wouldblock {
+    my ($val) = @_;
+    return DBI_HAS_ASYNC && DBI::is_wouldblock($val);
+}
+
+sub _wouldblock_val {
+    return DBI_HAS_ASYNC ? DBI::DBI_ASYNC_WOULDBLOCK() : undef;
+}
+    use Scalar::Util qw(weaken);
+    our @ISA = qw(DBD::_::st);
+    our $imp_data_size = 0;
+
+    sub _build_request {
+        my ($sth, $inner_dbh, @bind_values) = @_;
+        my %req = (
+            session => $inner_dbh->{spanner_session},
+            sql     => $sth->{Statement},
+        );
+        if (@bind_values) {
+            my %params;
+            for my $i (0 .. $#bind_values) {
+                $params{ 'p' . ($i + 1) } = $bind_values[$i];
+            }
+            $req{params} = \%params;
+        }
+        return \%req;
+    }
+
+    sub execute {
+        my ($sth, @bind_values) = @_;
+        my $dbh       = $sth->{Database};
+        my $inner_dbh = tied(%{$dbh}) || $dbh;
+        my $inner_sth = tied(%{$sth}) || $sth;
+        my $client    = $inner_dbh->{spanner_client};
+
+        $inner_sth->{spanner_rows}       = [];
+        $inner_sth->{spanner_done}       = 0;
+        $inner_sth->{spanner_schema_set} = 0;
+        $inner_sth->{spanner_async_op}   = undef;
+
+        my $req      = _build_request($sth, $inner_dbh, @bind_values);
+        my $is_async = DBD::Spanner::DBI_HAS_ASYNC && ($sth->FETCH('Async') || $dbh->FETCH('Async'));
+
+        if ($is_async) {
+            my $op;
+            if (eval { $client->can('execute_streaming_sql_async') }) {
+                $op = $client->execute_streaming_sql_async(%{$req});
+            } elsif (eval { $client->can('transport') } && $client->transport && eval { $client->transport->can('call_async') }) {
+                $op = $client->transport->call_async({
+                    service        => 'google.spanner.v1.Spanner',
+                    method         => 'ExecuteStreamingSql',
+                    request        => $req,
+                    response_class => 'Google::Spanner::V1::ResultSet::PartialResultSet',
+                });
+            } else {
+                return $sth->set_err(1, 'Spanner client/transport does not support non-blocking async execution');
+            }
+
+            $inner_sth->{spanner_async_op} = $op;
+            $sth->STORE('Active', 1);
+            $sth->STORE('AsyncWantRead', 1);
+            $dbh->STORE('AsyncWantRead', 1);
+
+            my $entry = { sth => $sth, op => $op };
+            weaken($entry->{sth});
+            push @{ $inner_dbh->{spanner_pending} }, $entry;
+
+            my $fd;
+            if (ref($op) && eval { $op->can('fileno') }) {
+                $fd = $op->fileno();
+            } elsif (ref($op) eq 'HASH' && defined $op->{fd}) {
+                $fd = $op->{fd};
+            }
+            if (defined $fd && !$inner_dbh->{spanner_watcher_fds}->{$fd}) {
+                $inner_dbh->{spanner_watcher_fds}->{$fd} = 1;
+                DBD::Spanner::_watcher_add($dbh, $fd, 'r');
+            }
+
+            $sth->set_err(DBD::Spanner::_wouldblock_val(), 'Asynchronous Would Block', 'HYAS0');
+            return '0E0';
+        }
+
+        my $response = eval {
+            if (eval { $client->can('execute_sql') }) {
+                return $client->execute_sql(%{$req});
+            }
+            return $client->transport->call({
+                service        => 'google.spanner.v1.Spanner',
+                method         => 'ExecuteSql',
+                request        => $req,
+                response_class => 'Google::Spanner::V1::ResultSet::ResultSet',
+            });
+        };
+        if ($@) {
+            return $sth->set_err(1, 'Spanner ExecuteSql failed: ' . $@);
+        }
+
+        my ($fields, $rows) = DBD::Spanner::_extract_result_set($response);
+        if (@{$fields}) {
+            $sth->STORE('NUM_OF_FIELDS', scalar @{$fields});
+            $inner_sth->{NAME} = $fields;
+            $inner_sth->{spanner_schema_set} = 1;
+        }
+        $inner_sth->{spanner_rows} = $rows;
+        $inner_sth->{spanner_done} = 1;
+        $sth->STORE('Active', 1);
+
+        my $count = scalar @{$rows};
+        return $count == 0 ? '0E0' : $count;
+    }
+
+    sub async_read_ready {
+        my ($sth) = @_;
+        my $dbh = $sth->{Database};
+        return $dbh->async_read_ready();
+    }
+
+    sub async_write_ready {
+        my ($sth) = @_;
+        my $dbh = $sth->{Database};
+        return $dbh->async_write_ready();
+    }
+
+    sub fetch_async_row {
+        my ($sth) = @_;
+        my $inner_sth = tied(%{$sth}) || $sth;
+
+        if (@{ $inner_sth->{spanner_rows} }) {
+            return shift @{ $inner_sth->{spanner_rows} };
+        }
+
+        if (DBD::Spanner::DBI_HAS_ASYNC && ($sth->FETCH('AsyncWantRead') || ($inner_sth->{spanner_async_op} && !$inner_sth->{spanner_done}))) {
+            $sth->set_err(DBD::Spanner::_wouldblock_val(), 'Asynchronous Would Block', 'HYAS0');
+            return DBD::Spanner::_wouldblock_val();
+        }
+
+        $sth->STORE('Active', 0);
+        return undef;
+    }
+
+    sub fetchrow_arrayref {
+        my ($sth) = @_;
+        my $row = $sth->fetch_async_row();
+        return undef if !defined $row || DBD::Spanner::_is_wouldblock($row);
+        return $sth->_set_fbav($row);
+    }
+    *fetch = \&fetchrow_arrayref;
+
+    sub finish {
+        my ($sth) = @_;
+        my $inner_sth = tied(%{$sth}) || $sth;
+        $inner_sth->{spanner_rows}     = [];
+        $inner_sth->{spanner_async_op} = undef;
+        $inner_sth->{spanner_done}     = 1;
+        $sth->STORE('AsyncWantRead', 0) if DBD::Spanner::DBI_HAS_ASYNC;
+        $sth->STORE('Active', 0);
+        return 1;
+    }
+}
 
 1;
+
+__END__
+
+=head1 NAME
+
+DBD::Spanner - DBI driver for Google Cloud Spanner with non-blocking async support
+
+=head1 SYNOPSIS
+
+    use DBI;
+use constant DBI_HAS_ASYNC => defined(&DBI::is_wouldblock) ? 1 : 0;
+BEGIN {
+    DBI->import(':async') if DBI_HAS_ASYNC;
+}
+
+sub _is_wouldblock {
+    my ($val) = @_;
+    return DBI_HAS_ASYNC && DBI::is_wouldblock($val);
+}
+
+sub _wouldblock_val {
+    return DBI_HAS_ASYNC ? DBI::DBI_ASYNC_WOULDBLOCK() : undef;
+}
+
+    my $dbh = DBI->connect(
+        'dbi:Spanner:project=my-project;instance=my-inst;database=my-db',
+        '', '',
+        { RaiseError => 1, Async => 1 }
+    );
+
+    my $sth = $dbh->prepare('SELECT id, name FROM users');
+    my $rv  = $sth->execute(); # returns '0E0' with DBI_ASYNC_WOULDBLOCK / HYAS0
+
+    # When event loop signals readiness:
+    $dbh->async_read_ready();
+
+    while (my $row = $sth->fetch_async_row()) {
+        ...
+    }
+
+=head1 DESCRIPTION
+
+C<DBD::Spanner> is a DBI driver for Google Cloud Spanner built on
+L<Google::Cloud::Spanner::V1::SpannerClient>. It supports both
+synchronous execution and the DBI 1.656+ non-blocking asynchronous execution
+protocol (C<Async>, C<AsyncMultiplex>, C<AsyncWatcher>, C<async_read_ready>,
+C<async_write_ready>, C<fetch_async_row>, and C<fetch_async_hashref>).
+
+=head1 LICENSE AND COPYRIGHT
+
+Copyright (C) 2026 C.J. Collier.
+
+Released under the Apache 2.0 license.
+
+=cut
