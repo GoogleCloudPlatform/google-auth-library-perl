@@ -40,7 +40,7 @@ ok($dbh, 'Connected to DBD::Bigtable with mock client');
 is($dbh->ping(), 1, 'ping() returns 1 on active handle');
 is($dbh->{bt_instance_name}, 'projects/test-proj/instances/test-inst', 'DSN expanded to full instance path');
 is($dbh->{bt_app_profile}, 'default', 'DSN app_profile parsed');
-cmp_ok($dbh->{AsyncMultiplex}, '==', 1, 'AsyncMultiplex defaults to 1');
+cmp_ok($dbh->{AsyncMultiplex}, '==', 1, 'AsyncMultiplex defaults to 1') if defined &DBI::is_wouldblock;
 
 my $sth = $dbh->prepare('SELECT _key, val FROM my_table WHERE _key > @p1');
 ok($sth, 'Prepared statement handle');
