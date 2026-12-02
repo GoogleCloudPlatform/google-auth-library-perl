@@ -205,5 +205,156 @@ sub _watcher_remove {
     }
 }
 
+{
+    package DBD::Spanner::db;
+    our @ISA = qw(DBD::_::db);
+    our $imp_data_size = 0;
+
+    sub STORE {
+        my ($dbh, $attr, $val) = @_;
+        if ($attr eq 'AutoCommit') {
+            $val = $val ? -901 : -900;
+        } elsif ($attr =~ /^spanner_/) {
+            my $inner = tied(%{$dbh}) || $dbh;
+            $inner->{$attr} = $val;
+            return 1;
+        }
+        return $dbh->SUPER::STORE($attr, $val);
+    }
+
+    sub FETCH {
+        my ($dbh, $attr) = @_;
+        if ($attr =~ /^spanner_/) {
+            my $inner = tied(%{$dbh}) || $dbh;
+            return $inner->{$attr};
+        }
+        return $dbh->SUPER::FETCH($attr);
+    }
+
+    sub prepare {
+        my ($dbh, $statement, $attr) = @_;
+        $attr ||= {};
+
+        my ($outer, $sth) = DBI::_new_sth($dbh, {
+            Statement          => $statement,
+            spanner_rows       => [],
+            spanner_async_op   => undef,
+            spanner_done       => 0,
+            spanner_schema_set => 0,
+        });
+
+        $sth->STORE('Active', 0);
+        return $outer;
+    }
+
+    sub ping {
+        my ($dbh) = @_;
+        return $dbh->FETCH('Active') ? 1 : 0;
+    }
+
+    sub commit {
+        my ($dbh) = @_;
+        return 1;
+    }
+
+    sub rollback {
+        my ($dbh) = @_;
+        return 1;
+    }
+
+    sub disconnect {
+        my ($dbh) = @_;
+        my $inner = tied(%{$dbh}) || $dbh;
+        $inner->{spanner_pending} = [];
+        $dbh->STORE('AsyncWantRead', 0);
+        $dbh->STORE('AsyncWantWrite', 0);
+        $dbh->STORE('Active', 0);
+        return 1;
+    }
+
+    sub async_read_ready {
+        my ($dbh) = @_;
+        my $inner   = tied(%{$dbh}) || $dbh;
+        my $pending = $inner->{spanner_pending} || [];
+        return 0 unless @{$pending};
+
+        my $progress = 0;
+        my @still_pending;
+
+        for my $entry (@{$pending}) {
+            my $sth = $entry->{sth};
+            my $op  = $entry->{op};
+            next unless defined $sth && defined $op;
+
+            my $inner_sth = tied(%{$sth}) || $sth;
+            my $res;
+
+            if (ref($op) && eval { $op->can('poll_read') }) {
+                $res = $op->poll_read();
+            } elsif (ref($op) eq 'HASH' && ref($op->{poll_read}) eq 'CODE') {
+                $res = $op->{poll_read}->();
+            }
+
+            if (defined $res) {
+                $progress = 1;
+                my ($fields, $rows) = DBD::Spanner::_extract_result_set($res);
+                if (@{$fields} && !$inner_sth->{spanner_schema_set}) {
+                    $sth->STORE('NUM_OF_FIELDS', scalar @{$fields});
+                    $inner_sth->{NAME} = $fields;
+                    $inner_sth->{spanner_schema_set} = 1;
+                }
+                if (@{$rows}) {
+                    push @{ $inner_sth->{spanner_rows} }, @{$rows};
+                }
+
+                my $is_complete = 1;
+                if (ref($op) && eval { $op->can('is_done') }) {
+                    $is_complete = $op->is_done() ? 1 : 0;
+                }
+
+                if ($is_complete) {
+                    $inner_sth->{spanner_done}     = 1;
+                    $inner_sth->{spanner_async_op} = undef;
+                    $sth->STORE('AsyncWantRead', 0) if DBD::Spanner::DBI_HAS_ASYNC;
+                } else {
+                    push @still_pending, $entry;
+                }
+            } else {
+                push @still_pending, $entry;
+            }
+        }
+
+        $inner->{spanner_pending} = \@still_pending;
+
+        if (!@still_pending) {
+            $dbh->STORE('AsyncWantRead', 0);
+            my $fds = $inner->{spanner_watcher_fds} || {};
+            for my $fd (keys %{$fds}) {
+                DBD::Spanner::_watcher_remove($dbh, $fd);
+                delete $fds->{$fd};
+            }
+        }
+
+        return $progress;
+    }
+
+    sub async_write_ready {
+        my ($dbh) = @_;
+        my $inner   = tied(%{$dbh}) || $dbh;
+        my $pending = $inner->{spanner_pending} || [];
+        my $progress = 0;
+
+        for my $entry (@{$pending}) {
+            my $op = $entry->{op};
+            if (ref($op) && eval { $op->can('poll_write') }) {
+                $progress = 1 if $op->poll_write();
+            }
+        }
+
+        $dbh->STORE('AsyncWantWrite', 0);
+        return $progress || 1;
+    }
+}
+
 
 1;
