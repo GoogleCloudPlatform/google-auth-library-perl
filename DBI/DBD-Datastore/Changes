@@ -1,0 +1,5 @@
+Revision history for DBD::Datastore
+
+0.01  2026-12-02
+        - Initial DBI driver for Google Cloud Datastore (v1 GQL RunQuery API).
+        - Supports synchronous execution and non-blocking DBI :async HTTP/2 multiplexing.
