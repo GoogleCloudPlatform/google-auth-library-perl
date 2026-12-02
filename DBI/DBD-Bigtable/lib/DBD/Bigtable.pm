@@ -212,5 +212,157 @@ sub _watcher_remove {
     }
 
     sub FETCH {
+        my ($dbh, $attr) = @_;
+        return $dbh->{bt_autocommit} // 1 if $attr eq 'AutoCommit';
+        return $dbh->{$attr} if $attr =~ /^bt_/;
+        return $dbh->SUPER::FETCH($attr);
+    }
+}
+
+{
+    package DBD::Bigtable::st;
+
+    our $imp_data_size = 0;
+
+    sub bind_param {
+        my ($sth, $p_num, $val, $attr) = @_;
+        $sth->{bt_params}->[$p_num - 1] = $val;
+        return 1;
+    }
+
+    sub execute {
+        my ($sth, @bind_values) = @_;
+        my $dbh    = $sth->{Database};
+        my $client = $dbh->{bt_client};
+        unless ($client) {
+            return $sth->set_err(1, 'No bt_client configured on dbh');
+        }
+
+        my @params = @bind_values ? @bind_values : @{ $sth->{bt_params} || [] };
+        my %req = (
+            instance_name => $dbh->{bt_instance_name},
+            query         => $sth->{Statement},
+            (defined $dbh->{bt_app_profile} ? (app_profile_id => $dbh->{bt_app_profile}) : ()),
+            (@params ? (params => { map { ('p' . ($_ + 1)) => $params[$_] } 0 .. $#params }) : ()),
+        );
+
+        if (DBD::Bigtable::DBI_HAS_ASYNC && $dbh->FETCH('Async')) {
+            my $op = $client->execute_query_async(%req);
+            $sth->{bt_pending_op} = $op;
+            $sth->STORE('AsyncWantRead', 1);
+            $dbh->STORE('AsyncWantRead', 1);
+
+            my $entry = { op => $op, sth => $sth };
+            Scalar::Util::weaken($entry->{sth});
+            push @{ $dbh->{bt_pending_ops} }, $entry;
+
+            my $fd = $op->fileno();
+            if (defined $fd && !$dbh->{bt_watched_fds}{$fd}) {
+                $dbh->{bt_watched_fds}{$fd} = 1;
+                DBD::Bigtable::_watcher_add($dbh, $fd, 'r');
+            }
+
+            $sth->set_err(DBD::Bigtable::_wouldblock_val(), 'Async query in progress', 'HYAS0');
+            return '0E0';
+        }
+
+        my $res = $client->execute_query(%req);
+        my ($fields, $rows) = DBD::Bigtable::_extract_result_set($res);
+        $sth->{bt_rows}    = $rows;
+        $sth->{bt_row_idx} = 0;
+        $sth->STORE('NUM_OF_FIELDS', scalar(@{$fields})) if @{$fields};
+        $sth->{NAME} = $fields if @{$fields};
+        $sth->STORE('Active', 1);
+        return scalar(@{$rows}) || '0E0';
+    }
+
+    sub fetchrow_arrayref {
+        my ($sth) = @_;
+        my $rows = $sth->{bt_rows} || [];
+        my $idx  = $sth->{bt_row_idx} || 0;
+        if ($idx >= scalar(@{$rows})) {
+            $sth->STORE('Active', 0);
+            return undef;
+        }
+        $sth->{bt_row_idx} = $idx + 1;
+        return $sth->_set_fbav($rows->[$idx]);
+    }
+    *fetch = \&fetchrow_arrayref;
+
+    sub fetch_async_row {
+        my ($sth) = @_;
+        if ($sth->{bt_pending_op} && !$sth->{bt_pending_op}->is_done()) {
+            return DBD::Bigtable::_wouldblock_val();
+        }
+        return $sth->fetchrow_arrayref();
+    }
+
+    sub fetch_async_hashref {
+        my ($sth) = @_;
+        if ($sth->{bt_pending_op} && !$sth->{bt_pending_op}->is_done()) {
+            return DBD::Bigtable::_wouldblock_val();
+        }
+        return $sth->fetchrow_hashref();
+    }
+
+    sub finish {
+        my ($sth) = @_;
+        $sth->{bt_rows}    = [];
+        $sth->{bt_row_idx} = 0;
+        $sth->STORE('Active', 0);
+        return 1;
+    }
+
+    sub rows {
+        my ($sth) = @_;
+        return scalar(@{ $sth->{bt_rows} || [] });
+    }
+
+    sub STORE {
+        my ($sth, $attr, $val) = @_;
+        if ($attr =~ /^bt_/) {
+            $sth->{$attr} = $val;
+            return 1;
+        }
+        return $sth->SUPER::STORE($attr, $val);
+    }
+
+    sub FETCH {
+        my ($sth, $attr) = @_;
+        return $sth->{$attr} if $attr =~ /^bt_/ || $attr eq 'NAME';
+        return $sth->SUPER::FETCH($attr);
+    }
+}
 
 1;
+
+__END__
+
+=head1 NAME
+
+DBD::Bigtable - DBI driver for Google Cloud Bigtable (GoogleSQL v2)
+
+=head1 SYNOPSIS
+
+    use DBI;
+
+    my $dbh = DBI->connect(
+        'dbi:Bigtable:project=my-project;instance=my-instance;app_profile=default',
+        '', '', { RaiseError => 1 }
+    );
+
+=head1 DESCRIPTION
+
+C<DBD::Bigtable> provides a L<DBI> interface to Google Cloud Bigtable's v2
+GoogleSQL C<ExecuteQuery> API with synchronous and non-blocking C<DBI :async>
+HTTP/2 multiplexing support.
+
+=head1 AUTHOR
+
+C.J. Collier E<lt>cjac@google.comE<gt>
+
+=head1 LICENSE
+
+Apache License 2.0.
+
+=cut
