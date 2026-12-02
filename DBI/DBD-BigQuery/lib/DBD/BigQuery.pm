@@ -105,7 +105,7 @@ sub _watcher_remove {
 
         my ($outer, $dbh) = DBI::_new_dbh($drh, { Name => $dr_dsn });
         $dbh->STORE('Active', 1);
-        $dbh->STORE('AsyncMultiplex', 1);
+        $dbh->STORE('AsyncMultiplex', 1) if DBD::BigQuery::DBI_HAS_ASYNC;
         $dbh->{bq_project}        = $project;
         $dbh->{bq_dataset}        = $params{dataset}  if defined $params{dataset};
         $dbh->{bq_location}       = $params{location} if defined $params{location};

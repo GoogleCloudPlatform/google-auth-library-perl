@@ -45,7 +45,7 @@ is($dbh->ping(), 1, 'ping() returns 1 on active handle');
 is($dbh->{bq_project}, 'test-proj', 'DSN project parsed');
 is($dbh->{bq_dataset}, 'test_ds', 'DSN dataset parsed');
 is($dbh->{bq_location}, 'US', 'DSN location parsed');
-cmp_ok($dbh->{AsyncMultiplex}, '==', 1, 'AsyncMultiplex defaults to 1 for gRPC HTTP/2');
+cmp_ok($dbh->{AsyncMultiplex}, '==', 1, 'AsyncMultiplex defaults to 1 for gRPC HTTP/2') if defined &DBI::is_wouldblock;
 
 my $sth = $dbh->prepare('SELECT id, name FROM test_table WHERE id > ?');
 ok($sth, 'Prepared statement handle');
