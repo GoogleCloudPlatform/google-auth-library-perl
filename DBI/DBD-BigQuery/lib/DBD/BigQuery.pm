@@ -241,5 +241,186 @@ sub _watcher_remove {
 
     our $imp_data_size = 0;
 
+    sub bind_param {
+        my ($sth, $p_num, $val, $attr) = @_;
+        $sth->{bq_params}->[$p_num - 1] = $val;
+        return 1;
+    }
+
+    sub execute {
+        my ($sth, @bind_values) = @_;
+        my $dbh    = $sth->{Database};
+        my $client = $dbh->{bq_client};
+        unless ($client) {
+            return $sth->set_err(1, 'No bq_client configured on dbh');
+        }
+
+        my @params = @bind_values ? @bind_values : @{ $sth->{bq_params} || [] };
+        my %query_req = (
+            query          => $sth->{Statement},
+            use_legacy_sql => 0,
+        );
+        if (@params) {
+            $query_req{parameter_mode}   = 'POSITIONAL';
+            $query_req{query_parameters} = [
+                map { { parameter_value => { value => $_ } } } @params
+            ];
+        }
+
+        my %call_args = (
+            project_id    => $dbh->{bq_project},
+            query_request => \%query_req,
+        );
+
+        if (DBD::BigQuery::DBI_HAS_ASYNC && $dbh->FETCH('Async')) {
+            my $op = $client->query_async(%call_args);
+            $sth->{bq_pending_op} = $op;
+            $sth->STORE('AsyncWantRead', 1);
+            $dbh->STORE('AsyncWantRead', 1);
+
+            my $entry = { op => $op, sth => $sth };
+            Scalar::Util::weaken($entry->{sth});
+            push @{ $dbh->{bq_pending_ops} }, $entry;
+
+            my $fd = $op->fileno();
+            if (defined $fd && !$dbh->{bq_watched_fds}{$fd}) {
+                $dbh->{bq_watched_fds}{$fd} = 1;
+                DBD::BigQuery::_watcher_add($dbh, $fd, 'r');
+            }
+
+            $sth->set_err(DBD::BigQuery::_wouldblock_val(), 'Async query in progress', 'HYAS0');
+            return '0E0';
+        }
+
+        my $res = $client->query(%call_args);
+        my ($fields, $rows) = DBD::BigQuery::_extract_result_set($res);
+        $sth->{bq_rows}    = $rows;
+        $sth->{bq_row_idx} = 0;
+        $sth->STORE('NUM_OF_FIELDS', scalar(@{$fields})) if @{$fields};
+        $sth->{NAME} = $fields if @{$fields};
+        $sth->STORE('Active', 1);
+        return scalar(@{$rows}) || '0E0';
+    }
+
+    sub fetchrow_arrayref {
+        my ($sth) = @_;
+        my $rows = $sth->{bq_rows} || [];
+        my $idx  = $sth->{bq_row_idx} || 0;
+        if ($idx >= scalar(@{$rows})) {
+            $sth->STORE('Active', 0);
+            return undef;
+        }
+        $sth->{bq_row_idx} = $idx + 1;
+        return $sth->_set_fbav($rows->[$idx]);
+    }
+    *fetch = \&fetchrow_arrayref;
+
+    sub fetch_async_row {
+        my ($sth) = @_;
+        if ($sth->{bq_pending_op} && !$sth->{bq_pending_op}->is_done()) {
+            return DBD::BigQuery::_wouldblock_val();
+        }
+        return $sth->fetchrow_arrayref();
+    }
+
+    sub fetch_async_hashref {
+        my ($sth) = @_;
+        if ($sth->{bq_pending_op} && !$sth->{bq_pending_op}->is_done()) {
+            return DBD::BigQuery::_wouldblock_val();
+        }
+        return $sth->fetchrow_hashref();
+    }
+
+    sub bq_fetch_arrow_batch {
+        my ($sth) = @_;
+        if (DBD::BigQuery::DBI_HAS_ASYNC && $sth->FETCH('AsyncWantRead')) {
+            return DBD::BigQuery::_wouldblock_val();
+        }
+        my $batches = $sth->{bq_arrow_batches} || [];
+        return undef unless @{$batches};
+        return shift @{$batches};
+    }
+
+    sub bq_fetch_pdl {
+        my ($sth) = @_;
+        my $batch = $sth->bq_fetch_arrow_batch();
+        return $batch if !defined $batch || DBD::BigQuery::_is_wouldblock($batch);
+        my $schema = $sth->{bq_arrow_schema} // '';
+        my $bytes  = ref($batch) eq 'HASH' ? ($batch->{serialized_record_batch} // '') : $batch;
+
+        my ($fh, $path) = File::Temp::tempfile('bq_arrow_XXXXXX', SUFFIX => '.arrow', UNLINK => 1);
+        binmode($fh);
+        print $fh $schema . $bytes;
+        close $fh;
+
+        return PDL::IO::Arrow::rarrow($path);
+    }
+
+    sub finish {
+        my ($sth) = @_;
+        $sth->{bq_rows}    = [];
+        $sth->{bq_row_idx} = 0;
+        $sth->STORE('Active', 0);
+        return 1;
+    }
+
+    sub rows {
+        my ($sth) = @_;
+        return scalar(@{ $sth->{bq_rows} || [] });
+    }
+
+    sub STORE {
+        my ($sth, $attr, $val) = @_;
+        if ($attr =~ /^bq_/) {
+            $sth->{$attr} = $val;
+            return 1;
+        }
+        return $sth->SUPER::STORE($attr, $val);
+    }
+
+    sub FETCH {
+        my ($sth, $attr) = @_;
+        return $sth->{$attr} if $attr =~ /^bq_/ || $attr eq 'NAME';
+        return $sth->SUPER::FETCH($attr);
+    }
+}
+
+DBD::BigQuery::db->install_method('bq_create_read_session', { O => 0x0004 })
+    if DBD::BigQuery::db->can('install_method');
+DBD::BigQuery::st->install_method('bq_fetch_arrow_batch', { O => 0x0004 })
+    if DBD::BigQuery::st->can('install_method');
+DBD::BigQuery::st->install_method('bq_fetch_pdl', { O => 0x0004 })
+    if DBD::BigQuery::st->can('install_method');
 
 1;
+
+__END__
+
+=head1 NAME
+
+DBD::BigQuery - DBI driver for Google Cloud BigQuery
+
+=head1 SYNOPSIS
+
+    use DBI;
+
+    my $dbh = DBI->connect(
+        'dbi:BigQuery:project=my-project;dataset=my_dataset;location=US',
+        '', '', { RaiseError => 1 }
+    );
+
+=head1 DESCRIPTION
+
+C<DBD::BigQuery> provides a L<DBI> interface to Google Cloud BigQuery with
+support for synchronous queries, non-blocking C<DBI :async> HTTP/2 multiplexing,
+and BigQuery Storage Read API Apache Arrow / PDL integration.
+
+=head1 AUTHOR
+
+C.J. Collier E<lt>cjac@google.comE<gt>
+
+=head1 LICENSE
+
+Apache License 2.0.
+
+=cut
