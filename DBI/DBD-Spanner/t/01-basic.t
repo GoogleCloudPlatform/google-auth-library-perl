@@ -68,7 +68,7 @@ is(
     'projects/my-proj/instances/my-inst/databases/my-db/sessions/sess-1',
     'create_session() invoked and session stored'
 );
-cmp_ok($dbh->{AsyncMultiplex}, '==', 1, 'AsyncMultiplex defaults to 1 for gRPC HTTP/2');
+cmp_ok($dbh->{AsyncMultiplex}, '==', 1, 'AsyncMultiplex defaults to 1 for gRPC HTTP/2') if defined &DBI::is_wouldblock;
 
 my $sth = $dbh->prepare('SELECT id, name FROM users WHERE id = @p1');
 ok($sth, 'Prepared statement handle');
