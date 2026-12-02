@@ -281,7 +281,7 @@ sub _get_makefile_dependencies {
         return <<'EOF';
         'Moo'                     => '0',
         'Log::Any'                => '0',
-        'Google::Auth'            => '0.01',
+        'Google::Auth'            => '0.151',
         'Google::gRPC::Client'    => '0.01',
         'Google::Api::Common'     => '0.01',
         'Protobuf'                => '0.01',
