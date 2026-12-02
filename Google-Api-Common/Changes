@@ -1,5 +1,8 @@
 Revision history for Google-Api-Common
 
+0.061  2026-12-01
+        - Maintenance release with updated core metadata and version bump.
+
 0.06    2026-11-23
     - Overhauled POD across Google::Api::Common, Google::Cloud::ClientBase, ClientBase::Stream, REST::Client, Transport::Configuration, and Transport::Adapter::{LWP,NetCurl,Nghttp2}.
     - Regenerated bundled Google::{Api,Type,Longrunning,Rpc} modules with SourceCodeInfo .proto POD and B<> formatting.

@@ -9,7 +9,7 @@ use Path::Tiny qw(path);
 use File::Spec;
 use Carp qw(croak);
 
-our $VERSION = '0.07';
+our $VERSION = '0.071';
 
 sub _get_methods_code {
     my ($self, $methods) = @_;
@@ -488,7 +488,7 @@ Module::Starter::Protobuf - Generate Perl Protobuf and gRPC/REST distributions
 
 =head1 VERSION
 
-Version 0.07
+Version 0.071
 
 =head1 SYNOPSIS
 

@@ -1,0 +1,12 @@
+Changes
+LICENSE
+MANIFEST
+MANIFEST.SKIP
+MLPack.xs
+Makefile.PL
+README.md
+examples/quickstart.pl
+lib/PDL/ML/Engine/MLPack.pm
+mlpack_bridge.cc
+mlpack_bridge.h
+t/00-load.t

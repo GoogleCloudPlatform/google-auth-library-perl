@@ -13,7 +13,7 @@ my $GRPC_CONTENT_TYPE = 'application/grpc';
 my $PERL_LOCATION_RE  = qr/ at \S+ line [0-9]+\.?\z/;
 my $TRAILER_NAMES     = 'grpc-status, grpc-message';
 
-our $VERSION = '0.101';
+our $VERSION = '0.111';
 
 has host => (
     is      => 'ro',
@@ -253,17 +253,32 @@ sub listen {
                 on_read => sub {
                     my ($hdl) = @_;
                     my $chunk = delete $hdl->{rbuf};
-                    $session->feed($chunk) if defined $chunk && length $chunk;
-                    while (defined(my $frame = $session->next_frame)) {
-                        $hdl->push_write($frame);
-                    }
-                    if ($session->shutdown) {
-                        $hdl->push_shutdown;
+                    eval {
+                        $session->feed($chunk) if defined $chunk && length $chunk;
+                        while (defined(my $frame = $session->next_frame)) {
+                            $hdl->push_write($frame);
+                        }
+                        if ($session->shutdown) {
+                            $hdl->push_shutdown;
+                        }
+                    };
+                    if ($@) {
+                        warn "Google::gRPC::Server connection error: $@";
+                        $hdl->destroy if $hdl;
+                        undef $handle;
                     }
                 },
             );
-            while (defined(my $frame = $session->next_frame)) {
-                $handle->push_write($frame);
+            my $init_ok = eval {
+                while (defined(my $frame = $session->next_frame)) {
+                    $handle->push_write($frame);
+                }
+                1;
+            };
+            if (!$init_ok) {
+                warn 'Google::gRPC::Server initial frame error: ' . $@;
+                $handle->destroy if $handle;
+                undef $handle;
             }
         },
         sub {
