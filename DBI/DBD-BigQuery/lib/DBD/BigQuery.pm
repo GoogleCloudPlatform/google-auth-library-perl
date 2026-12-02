@@ -123,5 +123,123 @@ sub _watcher_remove {
     sub disconnect_all { return 1; }
 }
 
+{
+    package DBD::BigQuery::db;
+
+    our $imp_data_size = 0;
+
+    sub prepare {
+        my ($dbh, $statement, $attribs) = @_;
+        my ($outer, $sth) = DBI::_new_sth($dbh, { Statement => $statement });
+        $sth->{bq_params}        = [];
+        $sth->{bq_rows}          = [];
+        $sth->{bq_row_idx}       = 0;
+        $sth->{bq_arrow_batches} = [];
+        $sth->{bq_arrow_schema}  = '';
+        $sth->{bq_pending_op}    = undef;
+        return $outer;
+    }
+
+    sub bq_create_read_session {
+        my ($dbh, $table, $opts) = @_;
+        $opts ||= {};
+        my $client = $dbh->{bq_storage_client};
+        unless ($client) {
+            return $dbh->set_err(1, 'No bq_storage_client configured on dbh');
+        }
+        my $parent = 'projects/' . $dbh->{bq_project};
+        my %args = (
+            parent       => $parent,
+            read_session => {
+                table       => $table,
+                data_format => $opts->{data_format} || 'ARROW',
+            },
+            (defined $opts->{max_stream_count} ? (max_stream_count => $opts->{max_stream_count}) : ()),
+        );
+        return $client->create_read_session(%args);
+    }
+
+    sub async_read_ready {
+        my ($dbh) = @_;
+        my $ops = $dbh->{bq_pending_ops} || [];
+        my @remaining;
+        my $progressed = 0;
+
+        for my $entry (@{$ops}) {
+            my $op  = $entry->{op};
+            my $sth = $entry->{sth};
+            my $res = $op->poll_read();
+            if (defined $res) {
+                $progressed = 1;
+                if ($sth) {
+                    my ($fields, $rows) = DBD::BigQuery::_extract_result_set($res);
+                    $sth->{bq_rows}       = $rows;
+                    $sth->{bq_row_idx}    = 0;
+                    $sth->{bq_pending_op} = undef;
+                    $sth->STORE('NUM_OF_FIELDS', scalar(@{$fields})) if @{$fields};
+                    $sth->{NAME} = $fields if @{$fields};
+                    $sth->STORE('AsyncWantRead', 0) if DBD::BigQuery::DBI_HAS_ASYNC;
+                }
+            }
+            if (!$op->is_done()) {
+                push @remaining, $entry;
+            }
+        }
+
+        $dbh->{bq_pending_ops} = \@remaining;
+        if (!@remaining) {
+            $dbh->STORE('AsyncWantRead', 0) if DBD::BigQuery::DBI_HAS_ASYNC;
+            my $watched = $dbh->{bq_watched_fds} || {};
+            for my $fd (keys %{$watched}) {
+                DBD::BigQuery::_watcher_remove($dbh, $fd);
+                delete $watched->{$fd};
+            }
+        }
+        return $progressed ? 1 : 0;
+    }
+
+    sub async_write_ready {
+        my ($dbh) = @_;
+        $dbh->STORE('AsyncWantWrite', 0) if DBD::BigQuery::DBI_HAS_ASYNC;
+        return 1;
+    }
+
+    sub ping {
+        my ($dbh) = @_;
+        return $dbh->FETCH('Active') ? 1 : 0;
+    }
+
+    sub disconnect {
+        my ($dbh) = @_;
+        $dbh->STORE('Active', 0);
+        return 1;
+    }
+
+    sub STORE {
+        my ($dbh, $attr, $val) = @_;
+        if ($attr eq 'AutoCommit') {
+            $dbh->{bq_autocommit} = $val ? 1 : 0;
+            return 1;
+        }
+        if ($attr =~ /^bq_/) {
+            $dbh->{$attr} = $val;
+            return 1;
+        }
+        return $dbh->SUPER::STORE($attr, $val);
+    }
+
+    sub FETCH {
+        my ($dbh, $attr) = @_;
+        return $dbh->{bq_autocommit} // 1 if $attr eq 'AutoCommit';
+        return $dbh->{$attr} if $attr =~ /^bq_/;
+        return $dbh->SUPER::FETCH($attr);
+    }
+}
+
+{
+    package DBD::BigQuery::st;
+
+    our $imp_data_size = 0;
+
 
 1;
