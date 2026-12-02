@@ -49,7 +49,7 @@ is($dbh->ping(), 1, 'ping() returns 1 on active handle');
 is($dbh->{ds_project}, 'test-proj', 'DSN project parsed');
 is($dbh->{ds_namespace}, 'prod', 'DSN namespace parsed');
 is($dbh->{ds_database}, '(default)', 'DSN database parsed');
-cmp_ok($dbh->{AsyncMultiplex}, '==', 1, 'AsyncMultiplex defaults to 1');
+cmp_ok($dbh->{AsyncMultiplex}, '==', 1, 'AsyncMultiplex defaults to 1') if defined &DBI::is_wouldblock;
 
 my $sth = $dbh->prepare('SELECT * FROM Task WHERE priority >= @1');
 ok($sth, 'Prepared GQL statement handle');

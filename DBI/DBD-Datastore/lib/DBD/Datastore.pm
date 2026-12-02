@@ -118,7 +118,7 @@ sub _watcher_remove {
 
         my ($outer, $dbh) = DBI::_new_dbh($drh, { Name => $dr_dsn });
         $dbh->STORE('Active', 1);
-        $dbh->STORE('AsyncMultiplex', 1);
+        $dbh->STORE('AsyncMultiplex', 1) if DBD::Datastore::DBI_HAS_ASYNC;
         $dbh->{ds_project}     = $project;
         $dbh->{ds_database}    = $params{database}  if defined $params{database};
         $dbh->{ds_namespace}   = $params{namespace} if defined $params{namespace};
