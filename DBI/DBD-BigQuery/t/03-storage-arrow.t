@@ -96,10 +96,11 @@ if ($used_shim) {
 
 is($sth->bq_fetch_arrow_batch(), undef, 'bq_fetch_arrow_batch returns undef on EOF');
 
-# Verify WOULDBLOCK yield when AsyncWantRead is active
+# Verify undef return + is_wouldblock($sth) when AsyncWantRead is active
 $sth->STORE('AsyncWantRead', 1);
 my $wb = $sth->bq_fetch_arrow_batch();
-ok(DBI::is_wouldblock($wb), 'bq_fetch_arrow_batch yields DBI_ASYNC_WOULDBLOCK when AsyncWantRead is active');
+is($wb, undef, 'bq_fetch_arrow_batch returns undef when AsyncWantRead is active');
+ok(DBI::is_wouldblock($sth), 'DBI::is_wouldblock($sth) is true when AsyncWantRead is active');
 $sth->STORE('AsyncWantRead', 0);
 
 $sth->finish();

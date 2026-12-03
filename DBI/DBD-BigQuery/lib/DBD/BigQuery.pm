@@ -288,7 +288,6 @@ sub _watcher_remove {
                 DBD::BigQuery::_watcher_add($dbh, $fd, 'r');
             }
 
-            $sth->set_err(DBD::BigQuery::_wouldblock_val(), 'Async query in progress', 'HYAS0');
             return '0E0';
         }
 
@@ -318,7 +317,7 @@ sub _watcher_remove {
     sub fetch_async_row {
         my ($sth) = @_;
         if ($sth->{bq_pending_op} && !$sth->{bq_pending_op}->is_done()) {
-            return DBD::BigQuery::_wouldblock_val();
+            return undef;
         }
         return $sth->fetchrow_arrayref();
     }
@@ -326,7 +325,7 @@ sub _watcher_remove {
     sub fetch_async_hashref {
         my ($sth) = @_;
         if ($sth->{bq_pending_op} && !$sth->{bq_pending_op}->is_done()) {
-            return DBD::BigQuery::_wouldblock_val();
+            return undef;
         }
         return $sth->fetchrow_hashref();
     }
@@ -334,7 +333,7 @@ sub _watcher_remove {
     sub bq_fetch_arrow_batch {
         my ($sth) = @_;
         if (DBD::BigQuery::DBI_HAS_ASYNC && $sth->FETCH('AsyncWantRead')) {
-            return DBD::BigQuery::_wouldblock_val();
+            return undef;
         }
         my $batches = $sth->{bq_arrow_batches} || [];
         return undef unless @{$batches};
@@ -344,7 +343,7 @@ sub _watcher_remove {
     sub bq_fetch_pdl {
         my ($sth) = @_;
         my $batch = $sth->bq_fetch_arrow_batch();
-        return $batch if !defined $batch || DBD::BigQuery::_is_wouldblock($batch);
+        return undef unless defined $batch;
         my $schema = $sth->{bq_arrow_schema} // '';
         my $bytes  = ref($batch) eq 'HASH' ? ($batch->{serialized_record_batch} // '') : $batch;
 

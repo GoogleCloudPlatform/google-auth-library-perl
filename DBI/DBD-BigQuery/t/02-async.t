@@ -102,8 +102,8 @@ my $rv1;
 eval { $rv1 = $sth1->execute(); };
 ok(!$@, 'Async execute() does not croak under RaiseError => 1');
 is($rv1, '0E0', 'execute() returns 0E0 on async yield');
-ok(DBI::is_wouldblock($sth1->err), 'sth1->err is DBI_ASYNC_WOULDBLOCK');
-is($sth1->state, 'HYAS0', 'sth1->state is HYAS0');
+ok(DBI::is_wouldblock($sth1), 'DBI::is_wouldblock($sth1) is true while pending');
+is($sth1->err, undef, 'would-block does not overload sth1->err');
 cmp_ok($dbh->{AsyncWantRead}, '==', 1, 'AsyncWantRead active on dbh');
 
 is(scalar @{ $watcher_events{add} || [] }, 1, 'on_add watcher callback triggered');
@@ -116,9 +116,9 @@ eval { $rv2 = $sth2->execute(); };
 ok(!$@, 'Multiplexed concurrent execute() allowed while sth1 is pending');
 is($rv2, '0E0', 'sth2 execute() returns 0E0');
 
-# Fetch before data arrives yields DBI_ASYNC_WOULDBLOCK
+# Fetch before data arrives returns undef while DBI::is_wouldblock($sth1) is true
 my $premature = $sth1->fetch_async_row();
-ok(DBI::is_wouldblock($premature), 'fetch_async_row() yields DBI_ASYNC_WOULDBLOCK while pending');
+is($premature, undef, 'fetch_async_row() returns undef while pending (no truthy sentinel)');
 
 # Simulate network payload arriving on pipe for sth1 (and sth2)
 $w->syswrite("101,BigQueryOne\n102,BigQueryTwo\n");
