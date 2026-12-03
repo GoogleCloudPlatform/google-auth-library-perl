@@ -35,7 +35,7 @@ ok(DBI::is_wouldblock($sth2->err), 'explicit mode sets WOULDBLOCK');
 my $pipe_w2 = (tied(%$dbh2) || $dbh2)->{mock_pipe_write};
 my $done_cv = AnyEvent->condvar;
 $el2->on_ready(sub {
-    my ($rv, $err) = @_;
+    my ($h, $rv, $err) = @_;
     $done_cv->send($rv, $err);
     return;
 });

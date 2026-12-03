@@ -32,9 +32,9 @@ $sth2->execute();
 ok($dbh2->{AsyncWantRead}, 'AsyncWantRead set while in flight');
 ok(DBI::is_wouldblock($sth2->err), 'explicit mode sets WOULDBLOCK');
 
-my ($ready_rv, $ready_err);
+my ($ready_h, $ready_rv, $ready_err);
 $el2->on_ready(sub {
-    ($ready_rv, $ready_err) = @_;
+    ($ready_h, $ready_rv, $ready_err) = @_;
     Mojo::IOLoop->stop();
     return;
 });
