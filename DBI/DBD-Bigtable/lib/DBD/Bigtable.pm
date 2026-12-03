@@ -262,7 +262,6 @@ sub _watcher_remove {
                 DBD::Bigtable::_watcher_add($dbh, $fd, 'r');
             }
 
-            $sth->set_err(DBD::Bigtable::_wouldblock_val(), 'Async query in progress', 'HYAS0');
             return '0E0';
         }
 
@@ -292,7 +291,7 @@ sub _watcher_remove {
     sub fetch_async_row {
         my ($sth) = @_;
         if ($sth->{bt_pending_op} && !$sth->{bt_pending_op}->is_done()) {
-            return DBD::Bigtable::_wouldblock_val();
+            return undef;
         }
         return $sth->fetchrow_arrayref();
     }
@@ -300,7 +299,7 @@ sub _watcher_remove {
     sub fetch_async_hashref {
         my ($sth) = @_;
         if ($sth->{bt_pending_op} && !$sth->{bt_pending_op}->is_done()) {
-            return DBD::Bigtable::_wouldblock_val();
+            return undef;
         }
         return $sth->fetchrow_hashref();
     }
