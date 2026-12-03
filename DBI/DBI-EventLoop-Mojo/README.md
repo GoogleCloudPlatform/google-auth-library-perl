@@ -4,12 +4,37 @@
 
 ```perl
 use DBI qw(:async);
-use DBI::EventLoop::Mojo yield => 1;
+use DBI::EventLoop::Mojo;
+use Mojo::IOLoop;
 
-my $dbh = DBI->connect($dsn, $user, $pass, { RaiseError => 1, Async => 1 });
-my $sth = $dbh->prepare('SELECT id, name FROM users');
+my $el  = DBI::EventLoop::Mojo->new;
+my $dbh = DBI->connect($dsn, $user, $pass, { RaiseError => 1, Async => $el });
+
+my $sth  = $dbh->prepare('SELECT id, name FROM users');
 $sth->execute();
-while (my @row = $sth->fetchrow_array) {
-    ...
+
+my $done = 0;
+my $drain;
+$drain = sub {
+    my ($h, $rv, $err) = @_;
+    die $err if defined $err;
+    while (my $row = $sth->fetch_async_row) {
+        if (DBI::is_wouldblock($row)) {
+            $el->on_ready($drain);
+            return;
+        }
+        # process @$row
+    }
+    $done = 1;
+    undef $drain;
+    Mojo::IOLoop->stop if Mojo::IOLoop->is_running;
+};
+
+if ($dbh->{AsyncWantRead} || $dbh->{AsyncWantWrite}) {
+    $el->on_ready($drain);
 }
+else {
+    $drain->($dbh, 1, undef);
+}
+Mojo::IOLoop->start unless $done;
 ```

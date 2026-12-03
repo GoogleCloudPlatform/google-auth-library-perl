@@ -1,16 +1,16 @@
 # DBI::EventLoop::Coro
 
-Cooperative stackful-coroutine `DBI::EventLoop` backend built on `Coro` and `Coro::AnyEvent`.
+`Coro` + `Coro::AnyEvent` cooperative yielding backend for `DBI::EventLoop`.
 
 ```perl
 use DBI qw(:async);
 use DBI::EventLoop::Coro;
 use Coro;
 
-my $dbh = DBI->connect($dsn, $user, $pass, { RaiseError => 1, Async => 1 });
-my $sth = $dbh->prepare('SELECT id, name FROM users');
-$sth->execute();
-while (my @row = $sth->fetchrow_array) {
-    ...
-}
+my $dbh = DBI->connect($dsn, $user, $pass, {
+    RaiseError => 1,
+    Async      => DBI::EventLoop::Coro->new,
+});
+
+my $rows = $dbh->selectall_arrayref('SELECT id, name FROM users');
 ```

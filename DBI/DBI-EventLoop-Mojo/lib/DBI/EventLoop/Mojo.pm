@@ -93,20 +93,50 @@ Version 0.01
 =head1 SYNOPSIS
 
     use DBI qw(:async);
-    use DBI::EventLoop::Mojo;            # explicit non-blocking mode
-    # or:
-    use DBI::EventLoop::Mojo yield => 1; # opt-in reactor one_tick yielding
+    use DBI::EventLoop::Mojo;
+    use Mojo::IOLoop;
 
+    my $el  = DBI::EventLoop::Mojo->new;
     my $dbh = DBI->connect($dsn, $user, $pass, {
         RaiseError => 1,
-        Async      => 1,
+        Async      => $el,
     });
+
+    my $sth  = $dbh->prepare('SELECT id, name FROM users');
+    $sth->execute();
+
+    my $done = 0;
+    my $drain;
+    $drain = sub {
+        my ($h, $rv, $err) = @_;
+        die $err if defined $err;
+        while (my $row = $sth->fetch_async_row) {
+            if (DBI::is_wouldblock($row)) {
+                $el->on_ready($drain);
+                return;
+            }
+            ...
+        }
+        $done = 1;
+        undef $drain;
+        Mojo::IOLoop->stop if Mojo::IOLoop->is_running;
+    };
+
+    if ($dbh->{AsyncWantRead} || $dbh->{AsyncWantWrite}) {
+        $el->on_ready($drain);
+    }
+    else {
+        $drain->($dbh, 1, undef);
+    }
+    Mojo::IOLoop->start unless $done;
 
 =head1 DESCRIPTION
 
 C<DBI::EventLoop::Mojo> integrates L<DBI::EventLoop> with L<Mojo::IOLoop>'s
-reactor. File descriptors are duplicated via C<dup(2)> (C<'E<lt>&'>) so
-removing a watcher never closes the driver's underlying socket.
+reactor. Loading the module has no global side effects; attach an instance
+explicitly per handle via C<< Async => DBI::EventLoop::Mojo->new >>. File
+descriptors are duplicated via C<dup(2)> (C<'E<lt>&'>) so removing a watcher
+never closes the driver's underlying socket.
 
 =head1 METHODS
 

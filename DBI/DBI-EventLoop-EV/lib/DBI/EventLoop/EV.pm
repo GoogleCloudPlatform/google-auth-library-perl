@@ -88,21 +88,30 @@ Version 0.01
 =head1 SYNOPSIS
 
     use DBI qw(:async);
-    use DBI::EventLoop::EV;            # explicit non-blocking (WOULDBLOCK) mode
-    # or:
-    use DBI::EventLoop::EV yield => 1; # opt-in nested EV::RUN_ONCE yielding
+    use DBI::EventLoop::EV;
+    use EV;
 
+    my $el  = DBI::EventLoop::EV->new;
     my $dbh = DBI->connect($dsn, $user, $pass, {
         RaiseError => 1,
-        Async      => 1,
+        Async      => $el,
     });
+
+    my $sth = $dbh->prepare('SELECT id, name FROM users');
+    $sth->execute();
+    if ($dbh->{AsyncWantRead} || $dbh->{AsyncWantWrite}) {
+        $el->on_ready(sub { my ($h, $rv, $err) = @_; die $err if defined $err; EV::break(); });
+        EV::run();
+    }
 
 =head1 DESCRIPTION
 
-C<DBI::EventLoop::EV> integrates L<DBI::EventLoop> with L<EV>. By default it
-registers only FD and poll readiness watchers, leaving callers in explicit
-non-blocking mode. Passing C<< yield => 1 >> enables C<on_wait> using
-C<EV::run(EV::RUN_ONCE())>.
+C<DBI::EventLoop::EV> integrates L<DBI::EventLoop> with L<EV>. Loading the
+module has no global side effects; attach an instance explicitly per handle
+via C<< Async => DBI::EventLoop::EV->new >>. By default it registers only FD
+and poll readiness watchers, leaving callers in explicit non-blocking mode.
+Passing C<< yield => 1 >> to C<new()> enables C<on_wait> using
+C<EV::run(EV::RUN_ONCE())> (discouraged inside re-entrant EV callbacks).
 
 =head1 METHODS
 

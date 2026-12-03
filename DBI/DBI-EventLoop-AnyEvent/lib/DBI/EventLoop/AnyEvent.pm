@@ -93,20 +93,32 @@ Version 0.01
 =head1 SYNOPSIS
 
     use DBI qw(:async);
-    use DBI::EventLoop::AnyEvent;            # explicit non-blocking mode
-    # or:
-    use DBI::EventLoop::AnyEvent yield => 1; # opt-in condvar yielding
+    use DBI::EventLoop::AnyEvent;
+    use AnyEvent;
 
+    my $el  = DBI::EventLoop::AnyEvent->new;
     my $dbh = DBI->connect($dsn, $user, $pass, {
         RaiseError => 1,
-        Async      => 1,
+        Async      => $el,
     });
+
+    my $sth = $dbh->prepare('SELECT id, name FROM users');
+    $sth->execute();
+    if ($dbh->{AsyncWantRead} || $dbh->{AsyncWantWrite}) {
+        my $cv = AnyEvent->condvar;
+        $el->on_ready(sub { my ($h, $rv, $err) = @_; $cv->send($rv, $err); });
+        my ($rv, $err) = $cv->recv;
+        die $err if defined $err;
+    }
 
 =head1 DESCRIPTION
 
 C<DBI::EventLoop::AnyEvent> integrates L<DBI::EventLoop> with L<AnyEvent>.
-By default it registers only FD and poll readiness watchers; passing
-C<< yield => 1 >> enables C<on_wait> via C<AnyEvent-E<gt>condvar>.
+Loading the module has no global side effects; attach an instance explicitly
+per handle via C<< Async => DBI::EventLoop::AnyEvent->new >>. By default it
+registers only FD and poll readiness watchers; passing C<< yield => 1 >> to
+C<new()> enables C<on_wait> via C<AnyEvent-E<gt>condvar> (discouraged inside
+re-entrant loop callbacks).
 
 =head1 METHODS
 

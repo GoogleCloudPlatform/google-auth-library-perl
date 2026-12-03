@@ -139,7 +139,7 @@ Version 0.01
 
     my $dbh = DBI->connect($dsn, $user, $pass, {
         RaiseError => 1,
-        Async      => 1,
+        Async      => DBI::EventLoop::Coro->new,
     });
 
     # Existing synchronous DBI code yields cooperatively between Coro fibers:
@@ -152,9 +152,10 @@ Version 0.01
 =head1 DESCRIPTION
 
 C<DBI::EventLoop::Coro> is a L<DBI::EventLoop> backend powered by L<Coro> and
-L<Coro::AnyEvent>. Loading it via C<use DBI::EventLoop::Coro;> registers it as
-the default DBI async backend, automatically attaching to handles that enable
-C<< Async => 1 >>.
+L<Coro::AnyEvent>. Loading it via C<use DBI::EventLoop::Coro;> has no global
+side effects; attach an instance explicitly per handle via
+C<< Async => DBI::EventLoop::Coro->new >> (or opt in explicitly to a
+process-wide default via C<< DBI::EventLoop->set_default('DBI::EventLoop::Coro') >>).
 
 Both C<on_wait> (cooperative yielding on C<DBI_ASYNC_WOULDBLOCK>) and
 C<on_busy> (cross-coroutine serialization on non-multiplexed handles) are
