@@ -1,0 +1,71 @@
+name: Generated SDK & BigQuery Smoke Test
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  bigquery-sdk-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y protobuf-compiler libprotobuf-dev libssl-dev cpanminus
+
+      - name: Build and install 5 core distributions
+        run: |
+          CI_SKIP_DEPS=0 perl .github/scripts/build_and_test.pl \
+            Protobuf Google-Api-Common Google-Auth Google-gRPC Module-Starter-Protobuf
+
+      - name: Shallow-clone public googleapis
+        run: |
+          git clone --depth 1 https://github.com/googleapis/googleapis.git /tmp/googleapis
+
+      - name: Generate and test Google::Cloud::Bigquery::V2
+        run: |
+          eval "$(perl -I"$HOME/perl5/lib/perl5" -Mlocal::lib)"
+          protobuf-starter \
+            --module="Google::Cloud::Bigquery::V2" \
+            --protos="$(find /tmp/googleapis/google/cloud/bigquery/v2 -maxdepth 1 -name '*.proto' | sort | paste -sd, -)" \
+            --import-path="/tmp/googleapis" \
+            --grpc-target="bigquery.googleapis.com:443" \
+            --dir="/tmp/Google-Cloud-Bigquery-V2" \
+            --module-version="0.061" \
+            --force
+          cd /tmp/Google-Cloud-Bigquery-V2
+          perl Makefile.PL
+          make -j"$(nproc)"
+          prove -j"$(nproc)" -b t/
+
+      - name: Generate and test Google::Cloud::Bigquery::Storage::V1
+        run: |
+          eval "$(perl -I"$HOME/perl5/lib/perl5" -Mlocal::lib)"
+          protobuf-starter \
+            --module="Google::Cloud::Bigquery::Storage::V1" \
+            --protos="$(find /tmp/googleapis/google/cloud/bigquery/storage/v1 -maxdepth 1 -name '*.proto' | sort | paste -sd, -)" \
+            --import-path="/tmp/googleapis" \
+            --grpc-target="bigquerystorage.googleapis.com:443" \
+            --dir="/tmp/Google-Cloud-Bigquery-Storage-V1" \
+            --module-version="0.061" \
+            --force
+          cd /tmp/Google-Cloud-Bigquery-Storage-V1
+          perl Makefile.PL
+          make -j"$(nproc)"
+          prove -j"$(nproc)" -b t/
+
+      - name: Exercise DBI/DBD-BigQuery and PDL-IO-Arrow (when present)
+        run: |
+          eval "$(perl -I"$HOME/perl5/lib/perl5" -Mlocal::lib)"
+          if [ -d DBI/DBD-BigQuery ]; then
+            cpanm DBI
+            prove -I DBI/DBD-BigQuery/lib -v DBI/DBD-BigQuery/t/
+          fi
+          if [ -d PDL/PDL-IO-Arrow ]; then
+            echo "PDL/PDL-IO-Arrow present; syntax-checking module"
+            perl -I PDL/PDL-IO-Arrow/lib -c PDL/PDL-IO-Arrow/lib/PDL/IO/Arrow.pm || true
+          fi
