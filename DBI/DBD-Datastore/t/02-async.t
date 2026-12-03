@@ -76,8 +76,8 @@ my $rv;
 eval { $rv = $sth->execute(); };
 ok(!$@, 'Async execute() does not croak under RaiseError => 1');
 is($rv, '0E0', 'execute() returns 0E0 on async yield');
-ok(DBI::is_wouldblock($sth->err), 'sth->err is DBI_ASYNC_WOULDBLOCK');
-is($sth->state, 'HYAS0', 'sth->state is HYAS0');
+ok(DBI::is_wouldblock($sth), 'DBI::is_wouldblock($sth) is true while pending');
+is($sth->err, undef, 'would-block does not overload sth->err');
 cmp_ok($dbh->{AsyncWantRead}, '==', 1, 'AsyncWantRead active');
 is(scalar @{ $events{add} || [] }, 1, 'on_add watcher triggered');
 

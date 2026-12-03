@@ -270,7 +270,6 @@ sub _watcher_remove {
                 DBD::Datastore::_watcher_add($dbh, $fd, 'r');
             }
 
-            $sth->set_err(DBD::Datastore::_wouldblock_val(), 'Async GQL query in progress', 'HYAS0');
             return '0E0';
         }
 
@@ -300,7 +299,7 @@ sub _watcher_remove {
     sub fetch_async_row {
         my ($sth) = @_;
         if ($sth->{ds_pending_op} && !$sth->{ds_pending_op}->is_done()) {
-            return DBD::Datastore::_wouldblock_val();
+            return undef;
         }
         return $sth->fetchrow_arrayref();
     }
@@ -308,7 +307,7 @@ sub _watcher_remove {
     sub fetch_async_hashref {
         my ($sth) = @_;
         if ($sth->{ds_pending_op} && !$sth->{ds_pending_op}->is_done()) {
-            return DBD::Datastore::_wouldblock_val();
+            return undef;
         }
         return $sth->fetchrow_hashref();
     }
