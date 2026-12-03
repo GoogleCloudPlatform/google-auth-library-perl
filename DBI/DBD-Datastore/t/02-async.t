@@ -82,7 +82,7 @@ cmp_ok($dbh->{AsyncWantRead}, '==', 1, 'AsyncWantRead active');
 is(scalar @{ $events{add} || [] }, 1, 'on_add watcher triggered');
 
 $w->syswrite("TaskA,1\nTaskB,2\n");
-cmp_ok($dbh->async_read_ready(), '==', 1, 'async_read_ready() returns 1');
+cmp_ok($dbh->_async_read_ready(), '==', 1, '_async_read_ready() returns 1');
 cmp_ok($dbh->{AsyncWantRead}, '==', 0, 'AsyncWantRead cleared');
 is(scalar @{ $events{remove} || [] }, 1, 'on_remove watcher triggered');
 
