@@ -442,7 +442,6 @@ sub _wouldblock_val {
                 DBD::Spanner::_watcher_add($dbh, $fd, 'r');
             }
 
-            $sth->set_err(DBD::Spanner::_wouldblock_val(), 'Asynchronous Would Block', 'HYAS0');
             return '0E0';
         }
 
@@ -496,8 +495,7 @@ sub _wouldblock_val {
         }
 
         if (DBD::Spanner::DBI_HAS_ASYNC && ($sth->FETCH('AsyncWantRead') || ($inner_sth->{spanner_async_op} && !$inner_sth->{spanner_done}))) {
-            $sth->set_err(DBD::Spanner::_wouldblock_val(), 'Asynchronous Would Block', 'HYAS0');
-            return DBD::Spanner::_wouldblock_val();
+            return undef;
         }
 
         $sth->STORE('Active', 0);
@@ -507,7 +505,7 @@ sub _wouldblock_val {
     sub fetchrow_arrayref {
         my ($sth) = @_;
         my $row = $sth->fetch_async_row();
-        return undef if !defined $row || DBD::Spanner::_is_wouldblock($row);
+        return undef if !defined $row;
         return $sth->_set_fbav($row);
     }
     *fetch = \&fetchrow_arrayref;
