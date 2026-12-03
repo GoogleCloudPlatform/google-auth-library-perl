@@ -10,19 +10,49 @@ BEGIN {
 }
 
 use DBI qw(:async);
-use DBI::EventLoop::Mojo yield => 1;
+use DBI::EventLoop::Mojo;
 use Mojo::IOLoop ();
 
 my $NL = "\n";
 
-is(DBI::EventLoop->default(), 'DBI::EventLoop::Mojo', 'use DBI::EventLoop::Mojo auto-registered backend');
+is(DBI::EventLoop->default(), undef, 'bare use DBI::EventLoop::Mojo has no global side effects');
 
+# 1. Explicit non-blocking mode with per-handle Async => $el and on_ready()
+my $el2  = DBI::EventLoop::Mojo->new();
+my $dbh2 = DBI->connect('dbi:MockAsync:', '', '', {
+    RaiseError => 1,
+    PrintError => 0,
+    Async      => $el2,
+});
+ok($dbh2, 'connected with explicit per-handle Async => $el2');
+ok(!$dbh2->{AsyncWatcher}{on_wait}, 'explicit mode omits on_wait');
+
+my $sth2 = $dbh2->prepare('SELECT 2');
+$sth2->execute();
+ok($dbh2->{AsyncWantRead}, 'AsyncWantRead set while in flight');
+ok(DBI::is_wouldblock($sth2->err), 'explicit mode sets WOULDBLOCK');
+
+my ($ready_rv, $ready_err);
+$el2->on_ready(sub {
+    ($ready_rv, $ready_err) = @_;
+    Mojo::IOLoop->stop();
+    return;
+});
+my $pipe_w2 = (tied(%$dbh2) || $dbh2)->{mock_pipe_write};
+Mojo::IOLoop->timer(0.02 => sub { $pipe_w2->syswrite('502,ExplicitMojo' . $NL); return; });
+Mojo::IOLoop->start();
+cmp_ok($ready_rv, '==', 1, 'Mojo on_ready callback received completion return value');
+is($ready_err, undef, 'Mojo on_ready callback received undef error');
+is_deeply($sth2->fetch_async_row(), ['502', 'ExplicitMojo'], 'Mojo watcher drove readiness callback');
+
+# 2. Optional yield => 1 cooperative mode via explicit per-handle instance
+my $el  = DBI::EventLoop::Mojo->new(yield => 1);
 my $dbh = DBI->connect('dbi:MockAsync:', '', '', {
     RaiseError => 1,
     PrintError => 0,
-    Async      => 1,
+    Async      => $el,
 });
-ok($dbh, 'connected with Async => 1');
+ok($dbh, 'connected with explicit Async => Mojo->new(yield => 1)');
 
 my $pipe_w      = (tied(%$dbh) || $dbh)->{mock_pipe_write};
 my $timer_fired = 0;
@@ -38,24 +68,6 @@ while (my @r = $sth->fetchrow_array) {
 is_deeply(\@rows, [ ['501', 'MojoRow'] ], 'Mojo yield => 1 fetchrow_array returned rows');
 cmp_ok($timer_fired, '==', 1, 'concurrent Mojo::IOLoop timer fired while DB query yielded');
 
-# Explicit non-blocking mode
-DBI::EventLoop::Mojo->register();
-my $dbh2 = DBI->connect('dbi:MockAsync:', '', '', {
-    RaiseError => 1,
-    PrintError => 0,
-    Async      => 1,
-});
-ok(!$dbh2->{AsyncWatcher}{on_wait}, 'explicit mode omits on_wait');
-my $sth2 = $dbh2->prepare('SELECT 2');
-$sth2->execute();
-ok(DBI::is_wouldblock($sth2->err), 'explicit mode sets WOULDBLOCK');
-
-my $pipe_w2 = (tied(%$dbh2) || $dbh2)->{mock_pipe_write};
-Mojo::IOLoop->timer(0.02 => sub { $pipe_w2->syswrite('502,ExplicitMojo' . $NL); return; });
-Mojo::IOLoop->singleton->reactor->one_tick() while $dbh2->{AsyncWantRead};
-is_deeply($sth2->fetch_async_row(), ['502', 'ExplicitMojo'], 'Mojo watcher drove readiness callback');
-
-DBI::EventLoop->unregister();
 $dbh->{Async}  = 0;
 $dbh2->{Async} = 0;
 $dbh->disconnect();

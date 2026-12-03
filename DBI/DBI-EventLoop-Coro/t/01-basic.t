@@ -23,15 +23,16 @@ sub _pipe_write {
     return $inner->{mock_pipe_write};
 }
 
-is(DBI::EventLoop->default(), 'DBI::EventLoop::Coro', 'use DBI::EventLoop::Coro auto-registered default backend');
+is(DBI::EventLoop->default(), undef, 'bare use DBI::EventLoop::Coro has no global side effects');
 
+my $el  = DBI::EventLoop::Coro->new();
 my $dbh = DBI->connect('dbi:MockAsync:', '', '', {
     RaiseError => 1,
     PrintError => 0,
-    Async      => 1,
+    Async      => $el,
 });
-ok($dbh, 'connected with Async => 1');
-ok(ref($dbh->{AsyncWatcher}) eq 'HASH', 'AsyncWatcher auto-attached');
+ok($dbh, 'connected with explicit Async => $el');
+ok(ref($dbh->{AsyncWatcher}) eq 'HASH', 'AsyncWatcher attached directly to handle');
 
 my $pipe_w = _pipe_write($dbh);
 my @timers;
@@ -132,7 +133,6 @@ is_deeply($c_reentry->join(), ['299', 'ReentryDone'], 'original query completed 
 like($reentry_err, qr/Synchronous[ ]concurrency[ ]violation/msx, 'same-coroutine re-entrancy croaked');
 
 @timers = ();
-DBI::EventLoop->unregister();
 $dbh->{Async} = 0;
 $dbh->disconnect();
 
