@@ -136,12 +136,12 @@ ok(DBI::is_wouldblock($premature), 'fetch_async_row() yields DBI_ASYNC_WOULDBLOC
 
 # Simulate network payload arriving on pipe for sth1
 $w->syswrite("301,SpannerOne\n302,SpannerTwo\n");
-my $rc = $dbh->async_read_ready();
-cmp_ok($rc, '==', 1, 'async_read_ready() returns 1');
+my $rc = $dbh->_async_read_ready();
+cmp_ok($rc, '==', 1, '_async_read_ready() returns 1');
 
 # Complete sth2 as well so all pending ops finish
 $w->syswrite("401,StreamTwo\n");
-$dbh->async_read_ready();
+$dbh->_async_read_ready();
 
 cmp_ok($dbh->{AsyncWantRead}, '==', 0, 'AsyncWantRead cleared after all ops complete');
 is(scalar @{ $watcher_events{remove} || [] }, 1, 'on_remove watcher callback triggered');
@@ -158,9 +158,9 @@ SKIP: {
 
 is($sth1->fetch_async_row(), undef, 'fetch_async_row() returns undef on EOF');
 
-# Verify async_write_ready
+# Verify _async_write_ready
 $dbh->{AsyncWantWrite} = 1;
-cmp_ok($dbh->async_write_ready(), '==', 1, 'async_write_ready() returns 1');
+cmp_ok($dbh->_async_write_ready(), '==', 1, '_async_write_ready() returns 1');
 cmp_ok($dbh->{AsyncWantWrite}, '==', 0, 'AsyncWantWrite cleared');
 
 $dbh->{Async} = 0;

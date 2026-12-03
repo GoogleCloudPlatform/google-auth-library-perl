@@ -122,7 +122,7 @@ sub _watcher_add {
     return unless defined $fd;
     my $watcher = $dbh->{AsyncWatcher};
     if ($watcher && ref($watcher) eq 'HASH' && ref($watcher->{on_add}) eq 'CODE') {
-        $watcher->{on_add}->($fd, $mode);
+        if (defined(&DBI::_notify_async_watcher)) { DBI::_notify_async_watcher($dbh, $fd, 'on_add', $mode); } else { $watcher->{on_add}->($fd, $mode); }
     }
 }
 
@@ -131,7 +131,7 @@ sub _watcher_remove {
     return unless defined $fd;
     my $watcher = $dbh->{AsyncWatcher};
     if ($watcher && ref($watcher) eq 'HASH' && ref($watcher->{on_remove}) eq 'CODE') {
-        $watcher->{on_remove}->($fd);
+        if (defined(&DBI::_notify_async_watcher)) { DBI::_notify_async_watcher($dbh, $fd, 'on_remove'); } else { $watcher->{on_remove}->($fd); }
     }
 }
 
@@ -272,7 +272,7 @@ sub _watcher_remove {
         return 1;
     }
 
-    sub async_read_ready {
+    sub _async_read_ready {
         my ($dbh) = @_;
         my $inner   = tied(%{$dbh}) || $dbh;
         my $pending = $inner->{spanner_pending} || [];
@@ -338,7 +338,7 @@ sub _watcher_remove {
         return $progress;
     }
 
-    sub async_write_ready {
+    sub _async_write_ready {
         my ($dbh) = @_;
         my $inner   = tied(%{$dbh}) || $dbh;
         my $pending = $inner->{spanner_pending} || [];
@@ -475,16 +475,16 @@ sub _wouldblock_val {
         return $count == 0 ? '0E0' : $count;
     }
 
-    sub async_read_ready {
+    sub _async_read_ready {
         my ($sth) = @_;
         my $dbh = $sth->{Database};
-        return $dbh->async_read_ready();
+        return $dbh->_async_read_ready();
     }
 
-    sub async_write_ready {
+    sub _async_write_ready {
         my ($sth) = @_;
         my $dbh = $sth->{Database};
-        return $dbh->async_write_ready();
+        return $dbh->_async_write_ready();
     }
 
     sub fetch_async_row {
@@ -559,7 +559,7 @@ sub _wouldblock_val {
     my $rv  = $sth->execute(); # returns '0E0' with DBI_ASYNC_WOULDBLOCK / HYAS0
 
     # When event loop signals readiness:
-    $dbh->async_read_ready();
+    $dbh->_async_read_ready();
 
     while (my $row = $sth->fetch_async_row()) {
         ...
@@ -570,8 +570,8 @@ sub _wouldblock_val {
 C<DBD::Spanner> is a DBI driver for Google Cloud Spanner built on
 L<Google::Cloud::Spanner::V1::SpannerClient>. It supports both
 synchronous execution and the DBI 1.656+ non-blocking asynchronous execution
-protocol (C<Async>, C<AsyncMultiplex>, C<AsyncWatcher>, C<async_read_ready>,
-C<async_write_ready>, C<fetch_async_row>, and C<fetch_async_hashref>).
+protocol (C<Async>, C<AsyncMultiplex>, C<AsyncWatcher>, C<_async_read_ready>,
+C<_async_write_ready>, C<fetch_async_row>, and C<fetch_async_hashref>).
 
 =head1 LICENSE AND COPYRIGHT
 
