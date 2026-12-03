@@ -18,13 +18,18 @@ my $done = 0;
 my $drain;
 $drain = sub {
     my ($h, $rv, $err) = @_;
-    die $err if defined $err;
+    if (defined $err) {
+        $done = 1;
+        undef $drain;
+        $loop->stop();
+        die $err;
+    }
     while (my $row = $sth->fetch_async_row()) {
-        if (DBI::is_wouldblock($row)) {
-            $el->on_ready($drain);
-            return;
-        }
         # process @$row
+    }
+    if (DBI::is_wouldblock($sth)) {
+        $el->on_ready($drain);
+        return;
     }
     $done = 1;
     undef $drain;

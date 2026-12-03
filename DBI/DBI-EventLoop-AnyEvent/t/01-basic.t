@@ -30,7 +30,8 @@ ok(!$dbh2->{AsyncWatcher}{on_wait}, 'explicit mode omits on_wait');
 my $sth2 = $dbh2->prepare('SELECT 2');
 $sth2->execute();
 ok($dbh2->{AsyncWantRead}, 'AsyncWantRead set while in flight');
-ok(DBI::is_wouldblock($sth2->err), 'explicit mode sets WOULDBLOCK');
+ok(DBI::is_wouldblock($sth2), 'explicit mode reports is_wouldblock($sth2)');
+is($sth2->err, undef, 'would-block does not overload sth->err');
 
 my $pipe_w2 = (tied(%$dbh2) || $dbh2)->{mock_pipe_write};
 my $done_cv = AnyEvent->condvar;

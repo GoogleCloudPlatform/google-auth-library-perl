@@ -31,7 +31,8 @@ my $sth2 = $dbh2->prepare('SELECT 2');
 my $rv2  = $sth2->execute();
 is($rv2, '0E0', 'explicit mode returns 0E0 immediately');
 ok($dbh2->{AsyncWantRead}, 'AsyncWantRead set while in flight');
-ok(DBI::is_wouldblock($sth2->err), 'explicit mode sets WOULDBLOCK');
+ok(DBI::is_wouldblock($sth2), 'explicit mode reports is_wouldblock($sth2)');
+is($sth2->err, undef, 'would-block does not overload sth->err');
 
 my ($ready_h, $ready_rv, $ready_err);
 $el2->on_ready(sub {

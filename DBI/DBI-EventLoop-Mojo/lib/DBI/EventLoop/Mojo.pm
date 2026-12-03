@@ -109,13 +109,18 @@ Version 0.01
     my $drain;
     $drain = sub {
         my ($h, $rv, $err) = @_;
-        die $err if defined $err;
+        if (defined $err) {
+            $done = 1;
+            undef $drain;
+            Mojo::IOLoop->stop if Mojo::IOLoop->is_running;
+            die $err;
+        }
         while (my $row = $sth->fetch_async_row) {
-            if (DBI::is_wouldblock($row)) {
-                $el->on_ready($drain);
-                return;
-            }
             ...
+        }
+        if (DBI::is_wouldblock($sth)) {
+            $el->on_ready($drain);
+            return;
         }
         $done = 1;
         undef $drain;
