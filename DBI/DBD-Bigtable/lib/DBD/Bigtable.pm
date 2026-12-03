@@ -88,14 +88,14 @@ sub _watcher_add {
     my ($dbh, $fd, $mode) = @_;
     my $watcher = $dbh->FETCH('AsyncWatcher');
     return unless ref($watcher) eq 'HASH' && ref($watcher->{on_add}) eq 'CODE';
-    $watcher->{on_add}->($fd, $mode);
+    if (defined(&DBI::_notify_async_watcher)) { DBI::_notify_async_watcher($dbh, $fd, 'on_add', $mode); } else { $watcher->{on_add}->($fd, $mode); }
 }
 
 sub _watcher_remove {
     my ($dbh, $fd) = @_;
     my $watcher = $dbh->FETCH('AsyncWatcher');
     return unless ref($watcher) eq 'HASH' && ref($watcher->{on_remove}) eq 'CODE';
-    $watcher->{on_remove}->($fd);
+    if (defined(&DBI::_notify_async_watcher)) { DBI::_notify_async_watcher($dbh, $fd, 'on_remove'); } else { $watcher->{on_remove}->($fd); }
 }
 
 {
@@ -144,7 +144,7 @@ sub _watcher_remove {
         return $outer;
     }
 
-    sub async_read_ready {
+    sub _async_read_ready {
         my ($dbh) = @_;
         my $ops = $dbh->{bt_pending_ops} || [];
         my @remaining;
@@ -181,7 +181,7 @@ sub _watcher_remove {
         return $progressed ? 1 : 0;
     }
 
-    sub async_write_ready {
+    sub _async_write_ready {
         my ($dbh) = @_;
         $dbh->STORE('AsyncWantWrite', 0) if DBD::Bigtable::DBI_HAS_ASYNC;
         return 1;
