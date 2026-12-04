@@ -15,11 +15,20 @@ jobs:
       - name: Install system dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y protobuf-compiler libprotobuf-dev libssl-dev cpanminus
+          sudo apt-get install -y \
+            protobuf-compiler libprotobuf-dev libssl-dev cpanminus \
+            libcoro-perl libtemplate-perl libjson-maybexs-perl liblocal-lib-perl \
+            libmoo-perl libfuture-perl libwww-perl liblog-any-perl \
+            libtest-exception-perl libtest-mockmodule-perl libpath-tiny-perl \
+            libfile-which-perl libmodule-starter-perl libanyevent-perl \
+            libdbi-perl libcrypt-openssl-rsa-perl libcrypt-openssl-bignum-perl \
+            libcrypt-openssl-x509-perl libhttp-message-perl liburi-perl
 
       - name: Build and install 5 core distributions
         run: |
-          CI_SKIP_DEPS=0 perl .github/scripts/build_and_test.pl \
+          eval "$(perl -I"$HOME/perl5/lib/perl5" -Mlocal::lib)"
+          cpanm Protocol::HTTP2
+          CI_SKIP_DEPS=1 perl .github/scripts/build_and_test.pl \
             Protobuf Google-Api-Common Google-Auth Google-gRPC Module-Starter-Protobuf
 
       - name: Shallow-clone public googleapis
