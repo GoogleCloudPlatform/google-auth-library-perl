@@ -85,12 +85,16 @@ jobs:
         run: bash .github/scripts/run_ci.sh
 
   debian-armhf:
-    name: Debian 12 armhf (QEMU, non-blocking)
+    name: Debian ${{ matrix.suite }} armhf (QEMU, non-blocking)
     runs-on: ubuntu-latest
     continue-on-error: true
     timeout-minutes: 30
     permissions:
       contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [bookworm, trixie, forky, sid]
     steps:
       - name: Checkout Repository
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
@@ -102,12 +106,14 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends qemu-user-static binfmt-support
 
-      - name: Build and test core dists on Debian 12 armhf
+      - name: Build and test core dists on Debian ${{ matrix.suite }} armhf
+        env:
+          DEBIAN_SUITE: ${{ matrix.suite }}
         run: |
           docker run --rm --platform linux/arm/v7 \
             -v "${GITHUB_WORKSPACE}:/src" \
             -w /src \
-            arm32v7/debian:bookworm \
+            "arm32v7/debian:${DEBIAN_SUITE}" \
             bash -euo pipefail -c '
               apt-get update
               apt-get install -y --no-install-recommends \
