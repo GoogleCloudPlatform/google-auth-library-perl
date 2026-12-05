@@ -3,7 +3,7 @@ package Google::Cloud::ClientBase;
 use strict;
 use warnings;
 use Moo;
-use JSON::MaybeXS qw(encode_json decode_json);
+use Google::Api::Common::JSON qw(encode_json decode_json);
 use Carp qw(croak);
 
 our $VERSION = '0.01';

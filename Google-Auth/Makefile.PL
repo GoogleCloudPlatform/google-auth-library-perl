@@ -67,7 +67,7 @@ WriteMakefile(
     'Future'                                 => '0',
     'Google::Api::Common'                    => '0.05',
     'Google::Cloud::Transport::Adapter::LWP' => '0',
-    'JSON::MaybeXS'                          => '0',
+    'JSON::PP'                               => '0',
     'Log::Any'                               => '0',
     'Moo'                                    => '0',
     'URI'                                    => '0',

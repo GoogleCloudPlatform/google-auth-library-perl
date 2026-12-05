@@ -6,7 +6,7 @@ use Moo;
 extends 'Google::Cloud::ClientBase';
 use LWP::UserAgent;
 use HTTP::Request;
-use JSON::MaybeXS qw(encode_json decode_json);
+use Google::Api::Common::JSON qw(encode_json decode_json);
 use Future;
 use Carp qw(croak);
 use Log::Any qw($log);

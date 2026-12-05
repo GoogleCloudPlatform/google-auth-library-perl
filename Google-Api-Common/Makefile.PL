@@ -22,7 +22,7 @@ my %WriteMakefileArgs = (
         'Moo'            => '0',
         'Future'         => '0',
         'LWP::UserAgent' => '0',
-        'JSON::MaybeXS'  => '0',
+        'JSON::PP'       => '0',
         'HTTP::Request'  => '0',
         'Log::Any'       => '0',
     },
@@ -42,6 +42,7 @@ my %WriteMakefileArgs = (
             runtime => {
                 recommends => {
                     'AnyEvent'            => '0',
+                    'Cpanel::JSON::XS'    => '0',
                     'Net::HTTP2::nghttp2' => '0',
                     'Net::Curl'           => '0',
                 },
