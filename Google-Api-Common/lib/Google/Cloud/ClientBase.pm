@@ -3,7 +3,7 @@ package Google::Cloud::ClientBase;
 use strict;
 use warnings;
 use Moo;
-use JSON::MaybeXS qw(encode_json decode_json);
+use Google::Api::Common::JSON qw(encode_json decode_json);
 use Carp qw(croak);
 
 our $VERSION = '0.01';
@@ -16,8 +16,8 @@ has transport => (
 
 sub _build_transport {
     my ($self) = @_;
-    require Google::Cloud::Transport::Adapter::LWP;
-    return Google::Cloud::Transport::Adapter::LWP->new();
+    require Google::Cloud::Transport::Adapter::HTTPTiny;
+    return Google::Cloud::Transport::Adapter::HTTPTiny->new();
 }
 
 sub encode_payload {
