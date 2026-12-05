@@ -21,9 +21,8 @@ my %WriteMakefileArgs = (
         'Protobuf'       => '0.01',
         'Moo'            => '0',
         'Future'         => '0',
-        'LWP::UserAgent' => '0',
+        'HTTP::Tiny'     => '0.076',
         'JSON::PP'       => '0',
-        'HTTP::Request'  => '0',
         'Log::Any'       => '0',
     },
     META_MERGE => {

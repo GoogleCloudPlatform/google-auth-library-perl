@@ -4,7 +4,7 @@ use strict;
 use warnings;
 use Moo;
 extends 'Google::Cloud::ClientBase';
-use LWP::UserAgent;
+use HTTP::Tiny;
 use HTTP::Request;
 use Google::Api::Common::JSON qw(encode_json decode_json);
 use Future;
@@ -52,17 +52,21 @@ has user_agent => (
 
 sub _build_transport {
     my ($self) = @_;
-    require Google::Cloud::Transport::Adapter::LWP;
-    return Google::Cloud::Transport::Adapter::LWP->new(user_agent => $self->user_agent);
+    my $ua = $self->user_agent;
+    if (eval { $ua->isa('LWP::UserAgent') }) {
+        require Google::Cloud::Transport::Adapter::LWP;
+        return Google::Cloud::Transport::Adapter::LWP->new(user_agent => $ua);
+    }
+    require Google::Cloud::Transport::Adapter::HTTPTiny;
+    return Google::Cloud::Transport::Adapter::HTTPTiny->new(user_agent => $ua);
 }
 
 sub _build_user_agent {
     my ($self) = @_;
-    my $ua = LWP::UserAgent->new(
+    return HTTP::Tiny->new(
         timeout => $self->timeout,
         agent   => 'google-cloud-perl-rest/' . $VERSION,
     );
-    return $ua;
 }
 
 sub ua { my $s = shift; return $s->user_agent(@_); }

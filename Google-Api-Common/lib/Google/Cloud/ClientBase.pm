@@ -16,8 +16,8 @@ has transport => (
 
 sub _build_transport {
     my ($self) = @_;
-    require Google::Cloud::Transport::Adapter::LWP;
-    return Google::Cloud::Transport::Adapter::LWP->new();
+    require Google::Cloud::Transport::Adapter::HTTPTiny;
+    return Google::Cloud::Transport::Adapter::HTTPTiny->new();
 }
 
 sub encode_payload {
