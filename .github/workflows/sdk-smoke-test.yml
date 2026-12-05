@@ -6,11 +6,14 @@ on:
   pull_request:
     branches: [ main ]
 
+permissions:
+  contents: read
+
 jobs:
   bigquery-sdk-smoke:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
 
       - name: Install system dependencies
         run: |
@@ -22,7 +25,8 @@ jobs:
             libtest-exception-perl libtest-mockmodule-perl libpath-tiny-perl \
             libfile-which-perl libmodule-starter-perl libanyevent-perl \
             libdbi-perl libcrypt-openssl-rsa-perl libcrypt-openssl-bignum-perl \
-            libcrypt-openssl-x509-perl libhttp-message-perl liburi-perl
+            libcrypt-openssl-x509-perl libhttp-message-perl liburi-perl \
+            libcapture-tiny-perl libtype-tiny-perl
 
       - name: Build and install 5 core distributions
         run: |
