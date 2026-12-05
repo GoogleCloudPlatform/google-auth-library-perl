@@ -10,7 +10,7 @@ use Log::Any qw($log);
 
 use Google::Cloud::Transport::Configuration;
 
-our $VERSION = '0.061';
+our $VERSION = '0.062';
 
 with 'Google::Cloud::Transport::Role::Adapter';
 

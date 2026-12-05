@@ -4,7 +4,7 @@ use strict;
 use warnings;
 use Exporter 'import';
 
-our $VERSION   = '0.061';
+our $VERSION = '0.062';
 our @EXPORT_OK = qw(encode_json decode_json new_json is_bool);
 
 my $JSON_CLASS = eval { require Cpanel::JSON::XS; 'Cpanel::JSON::XS' }
