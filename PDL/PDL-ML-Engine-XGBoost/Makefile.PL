@@ -2,11 +2,29 @@ use 5.010;
 use strict;
 use warnings;
 use ExtUtils::MakeMaker;
-use Alien::XGBoost;
 use PDL::Core::Dev;
 
-my $cflags  = Alien::XGBoost->cflags // '';
-my $libs    = Alien::XGBoost->libs   // '-lxgboost';
+sub _probe_xgboost {
+    my $use_sys = $ENV{PDL_USE_SYSTEM_LIBS};
+    if (system('pkg-config', '--exists', 'xgboost') == 0) {
+        my $cf = `pkg-config --cflags xgboost`;
+        my $lb = `pkg-config --libs xgboost`;
+        chomp($cf, $lb);
+        return ($cf, $lb, 1) if $? == 0 && length($lb);
+    }
+    if ($use_sys || -f '/usr/include/xgboost/c_api.h') {
+        for my $inc ('/usr/include', '/usr/local/include') {
+            return ('-I' . $inc, '-lxgboost', 1) if -f $inc . '/xgboost/c_api.h';
+        }
+        die 'PDL_USE_SYSTEM_LIBS set but system XGBoost header (xgboost/c_api.h) not found; install libxgboost-dev' if $use_sys;
+    }
+    if (eval { require Alien::XGBoost; 1 }) {
+        return (Alien::XGBoost->cflags // '', Alien::XGBoost->libs // '-lxgboost', 0);
+    }
+    die 'XGBoost C library not found via pkg-config, system headers, or Alien::XGBoost. Install libxgboost-dev (Debian/Ubuntu) or Alien::XGBoost from CPAN.';
+}
+
+my ($cflags, $libs, $using_system) = _probe_xgboost();
 my $pdl_inc = PDL::Core::Dev::PDL_INCLUDE();
 
 WriteMakefile(
@@ -17,7 +35,7 @@ WriteMakefile(
     LICENSE            => 'perl_5',
     MIN_PERL_VERSION   => '5.010',
     CONFIGURE_REQUIRES => {
-        'Alien::XGBoost'      => '0.011',
+        ($using_system ? () : ('Alien::XGBoost' => '0.011')),
         'ExtUtils::MakeMaker' => '0',
         'PDL'                 => '2.080',
     },
