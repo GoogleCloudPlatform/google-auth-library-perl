@@ -39,7 +39,7 @@ subtest 'Encode Payload' => sub {
 };
 
 subtest 'Start Stream' => sub {
-    my $mock_transport = Test::MockModule->new('Google::Cloud::Transport::Adapter::LWP');
+    my $mock_transport = Test::MockModule->new('Google::Cloud::Transport::Adapter::HTTPTiny');
     my $captured_args;
     
     $mock_transport->mock(

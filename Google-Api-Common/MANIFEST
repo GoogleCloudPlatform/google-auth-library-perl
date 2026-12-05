@@ -150,3 +150,5 @@ xt/00_kwalitee.t
 xt/00_perl-critic.t
 xt/00_perltidy.t
 xt/boilerplate.t
+lib/Google/Api/Common/JSON.pm
+lib/Google/Cloud/Transport/Adapter/HTTPTiny.pm
