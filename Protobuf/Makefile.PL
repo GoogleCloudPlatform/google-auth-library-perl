@@ -283,7 +283,7 @@ sub _probe_system_upb {
     my $force = $ENV{PROTOBUF_USE_SYSTEM_UPB} ? 1 : 0;
     my ($cflags, $libs) = ('', '');
 
-    if (system('pkg-config --exists upb 2>/dev/null') == 0) {
+    if (system('pkg-config --atleast-version=29.0 upb 2>/dev/null') == 0) {
         $cflags = `pkg-config --cflags upb 2>/dev/null` // '';
         $libs   = `pkg-config --libs upb 2>/dev/null`   // '';
         chomp($cflags, $libs);
