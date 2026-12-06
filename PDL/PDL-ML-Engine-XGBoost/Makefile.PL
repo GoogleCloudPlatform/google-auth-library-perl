@@ -21,7 +21,7 @@ sub _probe_xgboost {
     if (eval { require Alien::XGBoost; 1 }) {
         return (Alien::XGBoost->cflags // '', Alien::XGBoost->libs // '-lxgboost', 0);
     }
-    die 'XGBoost C library not found via pkg-config, system headers, or Alien::XGBoost. Install libxgboost-dev (Debian/Ubuntu) or Alien::XGBoost from CPAN.';
+    warn "NA: XGBoost C library not found via pkg-config, system headers, or Alien::XGBoost. Install libxgboost-dev (Debian/Ubuntu) or Alien::XGBoost from CPAN.\n"; exit 0;
 }
 
 my ($cflags, $libs, $using_system) = _probe_xgboost();
