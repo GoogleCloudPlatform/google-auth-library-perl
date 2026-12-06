@@ -138,7 +138,7 @@ use Protobuf::Internal; # Ensure audit logging is available
 require Protobuf;
 use Carp qw(croak);
 
-our $VERSION = '0.142';
+our $VERSION = '0.143';
 
 has '_arena_ptr' => (
     is       => 'ro',

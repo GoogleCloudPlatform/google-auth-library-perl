@@ -45,7 +45,7 @@ use strict;
 require Protobuf;
 use warnings;
 
-our $VERSION = '0.142';
+our $VERSION = '0.143';
 
 
 use Protobuf::Internal::MapIterator;
