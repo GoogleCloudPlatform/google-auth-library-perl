@@ -110,6 +110,7 @@ jobs:
           DEBIAN_SUITE: ${{ matrix.suite }}
         run: |
           docker run --rm --platform linux/arm/v7 \
+            -e DEBIAN_SUITE="${DEBIAN_SUITE}" \
             -v "${GITHUB_WORKSPACE}:/src" \
             -w /src \
             "arm32v7/debian:${DEBIAN_SUITE}" \
@@ -123,6 +124,9 @@ jobs:
                 libwww-perl libtest-lwp-useragent-perl libjson-maybexs-perl libanyevent-perl \
                 libtest-deep-perl libtest-exception-perl libtest-mockmodule-perl \
                 libtemplate-perl
+              if [ "${DEBIAN_SUITE}" = "sid" ]; then
+                apt-get install -y --no-install-recommends libupb-dev
+              fi
               for d in Protobuf Google-Api-Common Google-Auth; do
                 echo "=== [armhf] Building and testing $d ==="
                 cd "/src/$d"
