@@ -121,7 +121,7 @@ jobs:
                 protobuf-compiler libprotobuf-dev libpcre2-dev \
                 libmoo-perl libtype-tiny-perl liblog-any-perl libpath-tiny-perl \
                 libcapture-tiny-perl liburi-perl libfuture-perl \
-                libwww-perl libtest-lwp-useragent-perl libjson-maybexs-perl \
+                libwww-perl libtest-lwp-useragent-perl libjson-maybexs-perl libanyevent-perl \
                 libtest-deep-perl libtest-exception-perl libtest-mockmodule-perl \
                 libtemplate-perl
               for d in Protobuf Google-Api-Common Google-Auth; do
