@@ -104,7 +104,7 @@ jobs:
       - name: Enable QEMU armhf emulation
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends qemu-user-static binfmt-support
+          sudo apt-get install -y --no-install-recommends qemu-user-binfmt binfmt-support || sudo apt-get install -y --no-install-recommends qemu-user-static binfmt-support
 
       - name: Build and test core dists on Debian ${{ matrix.suite }} armhf
         env:
