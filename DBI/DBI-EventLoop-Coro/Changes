@@ -1,0 +1,5 @@
+Revision history for Perl extension DBI::EventLoop::Coro.
+
+0.01  2026-12-03
+    - Initial release implementing DBI::EventLoop::Coro on top of
+      DBI::EventLoop, Coro, Coro::Signal, and Coro::AnyEvent.
