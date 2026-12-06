@@ -24,7 +24,8 @@ sub _probe_mlpack {
     if (eval { require Alien::MLPack; 1 }) {
         return (Alien::MLPack->cflags // '', Alien::MLPack->libs // '-larmadillo', 0);
     }
-    die 'mlpack/armadillo C++ library not found via pkg-config, system headers, or Alien::MLPack. Install libmlpack-dev libarmadillo-dev (Debian/Ubuntu) or Alien::MLPack from CPAN.';
+    warn "NA: mlpack/armadillo C++ library not found via pkg-config, system headers, or Alien::MLPack. Install libmlpack-dev libarmadillo-dev (Debian/Ubuntu) or Alien::MLPack from CPAN.\n";
+    exit 0;
 }
 
 my ($cflags, $libs, $using_system) = _probe_mlpack();

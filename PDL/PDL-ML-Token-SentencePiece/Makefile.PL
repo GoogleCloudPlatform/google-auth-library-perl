@@ -21,7 +21,8 @@ sub _probe_sentencepiece {
     if (eval { require Alien::SentencePiece; 1 }) {
         return (Alien::SentencePiece->cflags // '', Alien::SentencePiece->libs // '-lsentencepiece', 0);
     }
-    die 'SentencePiece C++ library not found via pkg-config, system headers, or Alien::SentencePiece. Install libsentencepiece-dev (Debian/Ubuntu) or Alien::SentencePiece from CPAN.';
+    warn "NA: SentencePiece C++ library not found via pkg-config, system headers, or Alien::SentencePiece. Install libsentencepiece-dev (Debian/Ubuntu) or Alien::SentencePiece from CPAN.\n";
+    exit 0;
 }
 
 my ($cflags, $libs, $using_system) = _probe_sentencepiece();

@@ -21,7 +21,8 @@ sub _probe_duckdb {
     if (eval { require Alien::DuckDB; 1 }) {
         return (Alien::DuckDB->cflags // '', Alien::DuckDB->libs // '-lduckdb', 0);
     }
-    die 'DuckDB C library not found via pkg-config, system headers, or Alien::DuckDB. Install libduckdb-dev or Alien::DuckDB from CPAN.';
+    warn "NA: DuckDB C library not found via pkg-config, system headers, or Alien::DuckDB. Install libduckdb-dev or Alien::DuckDB from CPAN.\n";
+    exit 0;
 }
 
 my ($cflags, $libs, $using_system) = _probe_duckdb();

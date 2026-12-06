@@ -24,7 +24,8 @@ sub _probe_arrow {
     if (eval { require Alien::Arrow; 1 }) {
         return (Alien::Arrow->cflags // '', Alien::Arrow->libs // '-lparquet -larrow', 0);
     }
-    die 'Apache Arrow/Parquet C++ library not found via pkg-config, system headers, or Alien::Arrow. Install libarrow-dev libparquet-dev (Debian/Ubuntu) or Alien::Arrow from CPAN.';
+    warn "NA: Apache Arrow/Parquet C++ library not found via pkg-config, system headers, or Alien::Arrow. Install libarrow-dev libparquet-dev (Debian/Ubuntu) or Alien::Arrow from CPAN.\n";
+    exit 0;
 }
 
 my ($cflags, $libs, $using_system) = _probe_arrow();
