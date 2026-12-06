@@ -4,7 +4,7 @@ use parent 'Protobuf::Descriptor::Base::PurePerl', 'Protobuf::Descriptor::File';
 use strict;
 use warnings;
 
-our $VERSION = '0.143';
+our $VERSION = '0.144';
 
 sub name {
     my ($self) = @_;
