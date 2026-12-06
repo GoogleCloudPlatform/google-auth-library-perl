@@ -65,3 +65,4 @@ xt/00_kwalitee.t
 xt/00_perl-critic.t
 xt/00_perltidy.t
 xt/05_live_e2e.t
+LICENSE

@@ -152,3 +152,4 @@ xt/00_perltidy.t
 xt/boilerplate.t
 lib/Google/Api/Common/JSON.pm
 lib/Google/Cloud/Transport/Adapter/HTTPTiny.pm
+LICENSE
