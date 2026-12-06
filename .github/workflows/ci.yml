@@ -85,9 +85,8 @@ jobs:
         run: bash .github/scripts/run_ci.sh
 
   debian-armhf:
-    name: Debian ${{ matrix.suite }} armhf (QEMU, non-blocking)
+    name: Debian ${{ matrix.suite }} armhf
     runs-on: ubuntu-latest
-    continue-on-error: true
     timeout-minutes: 30
     permissions:
       contents: read
