@@ -4,7 +4,7 @@ use strict;
 use warnings;
 use Log::Any qw($log);
 
-our $VERSION = '0.142';
+our $VERSION = '0.143';
 
 our $HAS_XS;
 {

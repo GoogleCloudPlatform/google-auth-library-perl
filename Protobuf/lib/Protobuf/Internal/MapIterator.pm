@@ -35,7 +35,7 @@ use strict;
 require Protobuf;
 use warnings;
 
-our $VERSION = '0.142';
+our $VERSION = '0.143';
 
 
 sub next_key {
