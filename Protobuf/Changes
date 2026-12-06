@@ -1,5 +1,8 @@
 Revision history for Protobuf
 
+0.144  2026-12-06
+        - Vendor upstream protocolbuffers/protobuf v36.2 upb and utf8_range.
+
 0.143  2026-12-06
         - Auto-detect system libupb-dev (>= 29.0) before falling back to vendored upb sources.
 
