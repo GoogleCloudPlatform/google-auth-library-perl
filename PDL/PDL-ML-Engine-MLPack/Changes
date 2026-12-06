@@ -1,4 +1,7 @@
 Revision history for PDL-ML-Engine-MLPack
 
+0.014  2026-12-06
+        - Update mlpack_bridge.cc.
+
 0.011    2026-11-24
     - Initial release: mlpack C++17 classical ML bindings for PDL (linear_regression, kmeans).

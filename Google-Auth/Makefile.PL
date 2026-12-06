@@ -46,7 +46,7 @@ WriteMakefile(
   AUTHOR             => q{C.J. Collier <cjac@google.com>},
   VERSION_FROM       => 'lib/Google/Auth.pm',
   ABSTRACT_FROM      => 'lib/Google/Auth.pm',
-  LICENSE => 'apache',
+  LICENSE            => 'apache',
   PL_FILES           => \%pl_files,
   LIBS               => [$libs_flags],
   INC                => $inc_flags,

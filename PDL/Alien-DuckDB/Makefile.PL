@@ -3,44 +3,58 @@ use warnings;
 use ExtUtils::MakeMaker;
 use Alien::Build::MM;
 
-my $abmm = Alien::Build::MM->new;
+my $abmm = Alien::Build::MM->new( clean_install => 1 );
 
-WriteMakefile($abmm->mm_args(
-  ABSTRACT_FROM => 'lib/Alien/DuckDB.pm',
-  DISTNAME      => 'Alien-DuckDB',
-  NAME          => 'Alien::DuckDB',
-  VERSION_FROM  => 'lib/Alien/DuckDB.pm',
-  AUTHOR        => 'C.J. Collier <cjac@google.com>',
-  LICENSE       => 'perl_5',
-  CONFIGURE_REQUIRES => {
-    'Alien::Build::MM'    => '0.32',
-    'ExtUtils::MakeMaker' => '6.52',
-  },
-  BUILD_REQUIRES => {
-    'Alien::Build::MM' => '0.32',
-  },
-  PREREQ_PM => {
-    'Alien::Base' => '0.038',
-  },
-  TEST_REQUIRES => {
-    'Test::Alien' => 0,
-    'Test::More'  => '0.96',
-  },
-  META_MERGE => {
-    'meta-spec' => { version => 2 },
-    resources => {
-      repository => {
-        type => 'git',
-        url  => 'https://github.com/PDLPorters/Alien-DuckDB.git',
-        web  => 'https://github.com/PDLPorters/Alien-DuckDB',
-      },
-      bugtracker => {
-        web => 'https://github.com/PDLPorters/Alien-DuckDB/issues',
+WriteMakefile(
+  $abmm->mm_args(
+    NAME               => 'Alien::DuckDB',
+    DISTNAME           => 'Alien-DuckDB',
+    AUTHOR             => [ 'Chris Prather <chris@prather.org>', 'C.J. Collier <cjac@google.com>' ],
+    VERSION_FROM       => 'lib/Alien/DuckDB.pm',
+    ABSTRACT_FROM      => 'lib/Alien/DuckDB.pm',
+    LICENSE            => 'perl_5',
+    MIN_PERL_VERSION   => '5.008004',
+    CONFIGURE_REQUIRES => {
+      'Alien::Build::MM'    => '0.32',
+      'Alien::Build'        => '0.32',
+      'ExtUtils::MakeMaker' => '6.52',
+      'Path::Tiny'          => '0.100',
+      'Sort::Versions'      => '0',
+    },
+    BUILD_REQUIRES => {
+      'Alien::Build::MM' => '0.32',
+      'Path::Tiny'       => '0.100',
+    },
+    TEST_REQUIRES => {
+      'Test::More'  => '0.96',
+      'Test::Alien' => '0.95',
+      'Path::Tiny'  => '0.100',
+    },
+    PREREQ_PM => {
+      'Alien::Base' => '0.038',
+      'Path::Tiny'  => '0.100',
+    },
+    META_MERGE => {
+      'meta-spec' => { version => 2 },
+      resources   => {
+        repository => {
+          type => 'git',
+          url  => 'https://github.com/PDLPorters/Alien-DuckDB.git',
+          web  => 'https://github.com/PDLPorters/Alien-DuckDB',
+        },
+        bugtracker => {
+          web => 'https://github.com/PDLPorters/Alien-DuckDB/issues',
+        },
       },
     },
-  },
-));
+    clean => { FILES => 'Alien-DuckDB-* _alien' },
+  )
+);
 
 sub MY::postamble {
-  $abmm->mm_postamble;
+  $abmm->mm_postamble(@_);
+}
+
+sub MY::install {
+  $abmm->mm_install(@_);
 }

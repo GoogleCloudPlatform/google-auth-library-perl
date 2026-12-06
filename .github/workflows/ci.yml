@@ -3,7 +3,7 @@ name: CI
 on:
   workflow_dispatch:
   push:
-    branches: [ main ]
+    branches: ['**']
   pull_request:
     branches: [ main, 'feature/*', 'refactor/*' ]
 
@@ -83,6 +83,54 @@ jobs:
           MATRIX_IMAGE: ${{ matrix.image }}
           SETUP_CMD: ${{ matrix.setup-cmd }}
         run: bash .github/scripts/run_ci.sh
+
+  debian-armhf:
+    name: Debian ${{ matrix.suite }} armhf
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [bookworm, trixie, forky, sid]
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+
+      - name: Enable QEMU armhf emulation
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends qemu-user-binfmt binfmt-support || sudo apt-get install -y --no-install-recommends qemu-user-static binfmt-support
+
+      - name: Build and test core dists on Debian ${{ matrix.suite }} armhf
+        env:
+          DEBIAN_SUITE: ${{ matrix.suite }}
+        run: |
+          docker run --rm --platform linux/arm/v7 \
+            -v "${GITHUB_WORKSPACE}:/src" \
+            -w /src \
+            "arm32v7/debian:${DEBIAN_SUITE}" \
+            bash -euo pipefail -c '
+              apt-get update
+              apt-get install -y --no-install-recommends \
+                build-essential perl libssl-dev libcrypt-dev pkg-config \
+                protobuf-compiler libprotobuf-dev libpcre2-dev \
+                libmoo-perl libtype-tiny-perl liblog-any-perl libpath-tiny-perl \
+                libcapture-tiny-perl liburi-perl libfuture-perl \
+                libwww-perl libtest-lwp-useragent-perl libjson-maybexs-perl libanyevent-perl \
+                libtest-deep-perl libtest-exception-perl libtest-mockmodule-perl \
+                libtemplate-perl
+              for d in Protobuf Google-Api-Common Google-Auth; do
+                echo "=== [armhf] Building and testing $d ==="
+                cd "/src/$d"
+                perl Makefile.PL
+                make -j"$(nproc)"
+                PERL5LIB="/src/Protobuf/blib/lib:/src/Protobuf/blib/arch:/src/Google-Api-Common/blib/lib:${PERL5LIB:-}" make test
+              done
+            '
 
 #  windows-matrix:
 #    name: Windows Perl ${{ matrix.perl-version }}
