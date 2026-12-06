@@ -126,7 +126,6 @@ jobs:
                 libtemplate-perl
               if [ "${DEBIAN_SUITE}" = "sid" ]; then
                 apt-get install -y --no-install-recommends libupb-dev
-                export PROTOBUF_USE_SYSTEM_UPB=1
               fi
               for d in Protobuf Google-Api-Common Google-Auth; do
                 echo "=== [armhf] Building and testing $d ==="
