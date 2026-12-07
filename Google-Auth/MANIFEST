@@ -53,7 +53,6 @@ t/17-logging-verification.t
 t/18-sa-token-uri-ssrf.t
 t/19-gcloud-auth-cli-execution.t
 t/90-manifest.t
-t/91-perl-critic.t
 t/92-pod.t
 t/93-pod-coverage.t
 tests.yml

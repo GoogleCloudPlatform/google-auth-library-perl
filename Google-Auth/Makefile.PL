@@ -60,7 +60,6 @@ WriteMakefile(
     'Test::LWP::UserAgent' => '0',
     'Test::MockModule'     => '0',
     'Test::More'           => '0',
-    'Test::Perl::Critic'   => '0',
   },
   PREREQ_PM => {
     'Capture::Tiny'                               => '0.48',

@@ -21,7 +21,6 @@ use Moo;
 extends 'Google::Auth::Credentials';
 
 use JSON::PP;
-use LWP::UserAgent;
 use Google::Auth::Exceptions;
 use Google::Auth::RetryHelper;
 use Log::Any qw($log);
@@ -47,12 +46,8 @@ has scope => (
 );
 
 has ua => (
-  is      => 'ro',
-  default => sub {
-    my $ua = LWP::UserAgent->new(timeout => 10);
-    $ua->env_proxy;
-    return $ua;
-  },
+  is       => 'ro',
+  required => 0,
 );
 
 around BUILDARGS => sub {

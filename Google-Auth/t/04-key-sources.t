@@ -19,7 +19,7 @@ use warnings;
 use Test::More;
 use Test::Exception;
 
-use JSON::MaybeXS;
+use JSON::PP;
 use Test::LWP::UserAgent;
 use Test::More;
 
@@ -174,7 +174,7 @@ my $cert2_pem = join("\n",
 
 my ($id1, $id2) = ('1234', '5678');
 
-my $coder = JSON::MaybeXS->new->ascii->pretty->allow_nonref;
+my $coder = JSON::PP->new->ascii->pretty->allow_nonref;
 
 $certs_body = {
   $id1 => $cert1_pem,
