@@ -15,7 +15,9 @@ my %WriteMakefileArgs = (
         'ExtUtils::MakeMaker' => '0',
     },
     TEST_REQUIRES => {
-        'Test::More' => '0',
+        'Test::Exception'  => '0',
+        'Test::MockModule' => '0',
+        'Test::More'       => '0',
     },
     PREREQ_PM => {
         'Protobuf'       => '0.01',

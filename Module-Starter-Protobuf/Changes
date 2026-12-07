@@ -1,5 +1,9 @@
 Revision history for Module-Starter-Protobuf
 
+0.072  2026-12-07
+        - Switch license to the same terms as Perl itself (perl_5) for this distribution, inline POD, and generated Makefile.PL templates.
+        - Rewrite README.md with quick-start installation instructions and add Debian/Ubuntu/Rocky verification Dockerfiles.
+
 0.071  2026-12-01
         - Fix parallel test directory creation race in t/01-protobuf.t.
 

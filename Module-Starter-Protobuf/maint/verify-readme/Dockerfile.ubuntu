@@ -1,0 +1,13 @@
+FROM google-auth-verify-ubuntu
+ENV DEBIAN_FRONTEND=noninteractive
+RUN apt-get update && apt-get install -y \
+    perl perl-modules cpanminus make protobuf-compiler \
+ && rm -rf /var/lib/apt/lists/*
+WORKDIR /src/Module-Starter-Protobuf
+COPY Module-Starter-Protobuf/ .
+RUN cpanm --installdeps . \
+ && perl Makefile.PL \
+ && make \
+ && make test \
+ && make install
+RUN command -v protobuf-starter

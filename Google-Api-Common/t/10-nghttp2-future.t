@@ -1,3 +1,4 @@
+BEGIN { eval { require AnyEvent; 1 } or do { require Test::More; Test::More::plan(skip_all => 'AnyEvent required for Nghttp2 Future tests'); }; }
 use strict;
 use warnings;
 use Test::More;

@@ -1,0 +1,13 @@
+FROM protobuf-verify-rocky
+RUN dnf install -y perl perl-core perl-App-cpanminus \
+    perl-LWP-Protocol-https make \
+ && dnf clean all
+WORKDIR /src/Google-Api-Common
+COPY Google-Api-Common/ .
+RUN cpanm --installdeps . \
+ && perl Makefile.PL \
+ && make \
+ && make test \
+ && make install
+RUN perl -MGoogle::Api::Common::JSON=encode_json -MGoogle::Cloud::Transport::Adapter::HTTPTiny \
+    -e 'my $t = Google::Cloud::Transport::Adapter::HTTPTiny->new(); die unless encode_json({a=>1}) =~ /1/;'

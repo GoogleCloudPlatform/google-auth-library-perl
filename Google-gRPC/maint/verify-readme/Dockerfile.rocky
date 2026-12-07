@@ -1,0 +1,14 @@
+FROM protobuf-verify-rocky
+RUN dnf install -y dnf-plugins-core epel-release \
+ && dnf config-manager --set-enabled crb \
+ && dnf install --enablerepo=epel -y perl perl-core perl-App-cpanminus \
+    perl-LWP-Protocol-https gcc make pkgconfig perl-Net-SSLeay openssl-devel libnghttp2-devel \
+ && dnf clean all
+WORKDIR /src/Google-gRPC
+COPY Google-gRPC/ .
+RUN cpanm --installdeps . \
+ && perl Makefile.PL \
+ && make \
+ && make test \
+ && make install
+RUN perl -MGoogle::gRPC::Client -e 'my $c = Google::gRPC::Client->new(target => "example.com:443"); die unless $c;'
