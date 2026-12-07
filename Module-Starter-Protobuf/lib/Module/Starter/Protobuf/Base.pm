@@ -11,7 +11,7 @@ use File::Spec;
 use File::Basename qw(basename);
 use File::Which qw(which);
 
-our $VERSION = '0.072';
+our $VERSION = '0.073';
 
 sub create_distro {
     my ($self, %args) = @_;
@@ -1090,7 +1090,7 @@ use warnings;
 use Test::More;
 use Test::LWP::UserAgent;
 use HTTP::Response;
-use JSON::MaybeXS qw(encode_json);
+use JSON::PP qw(encode_json);
 
 package Google::Auth;
 BEGIN { $INC{'Google/Auth.pm'} = 1; }
@@ -1177,7 +1177,7 @@ Module::Starter::Protobuf::Base - Shared base class for Module::Starter::Protobu
 
 =head1 VERSION
 
-Version 0.072
+Version 0.073
 
 =head1 SYNOPSIS
 

@@ -6,7 +6,7 @@ use warnings;
 use Google::Cloud::ClientBase;
 use Google::Cloud::REST::Client;
 
-our $VERSION = '0.063';
+our $VERSION = '0.064';
 
 1;
 
@@ -20,7 +20,7 @@ Google::Api::Common - Core transport, REST client, and googleapis schemas
 
 =head1 VERSION
 
-Version 0.063
+Version 0.064
 
 =head1 SYNOPSIS
 

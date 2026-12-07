@@ -9,7 +9,7 @@ use Path::Tiny qw(path);
 use File::Spec;
 use Carp qw(croak);
 
-our $VERSION = '0.072';
+our $VERSION = '0.073';
 
 sub _get_methods_code {
     my ($self, $methods) = @_;
@@ -421,7 +421,7 @@ use warnings;
 use Test::More;
 use Test::LWP::UserAgent;
 use HTTP::Response;
-use JSON::MaybeXS qw(encode_json);
+use JSON::PP qw(encode_json);
 
 package Google::Auth;
 BEGIN { $INC{'Google/Auth.pm'} = 1; }
@@ -488,7 +488,7 @@ Module::Starter::Protobuf - Generate Perl Protobuf and gRPC/REST distributions
 
 =head1 VERSION
 
-Version 0.072
+Version 0.073
 
 =head1 SYNOPSIS
 
