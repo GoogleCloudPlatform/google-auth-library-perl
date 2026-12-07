@@ -1,92 +1,74 @@
-# Alien-GGML
+# Alien::GGML
 
-`Alien::GGML` finds or builds the [`ggml`](https://github.com/ggml-org/ggml) tensor computation library so that it can be consumed by Perl and `PDL` distributions (including `PDL::ML` backends).
+Locate or provide GGML tensor library for Perl.
 
-If `ggml` is already installed on your system and discoverable via `pkg-config`, `Alien::GGML` uses the system library; otherwise it downloads `ggml` v1.1.0 and builds it from source using CMake (`Alien::cmake3`).
+## Prerequisites
+
+- **Perl 5.16+**
+- **GGML (`libggml-dev`)** (probed via `pkg-config libalien-build-perl`)
+
+### OS Package Quick-Start
+
+#### Debian / Ubuntu (`apt`)
+```bash
+sudo apt-get update
+sudo apt-get install -y perl cpanminus pkg-config libalien-build-perl gcc g++ make cmake libcrypt-dev
+```
+
+#### RHEL / Rocky Linux / Fedora (`dnf`)
+```bash
+sudo dnf install -y dnf-plugins-core epel-release
+sudo dnf config-manager --set-enabled crb 2>/dev/null || true
+sudo dnf install --enablerepo=epel -y perl perl-core perl-App-cpanminus perl-LWP-Protocol-https pkgconfig gcc gcc-c++ make cmake
+```
+
+#### macOS (`brew`)
+Install Xcode Command Line Tools (`xcode-select --install`), then:
+```bash
+brew install perl cpanm cmake pkg-config libalien-build-perl
+```
+
+#### Windows (`choco`)
+```cmd
+choco install strawberryperl
+```
 
 ## Installation
 
-### Default (auto-detect system, fall back to share build)
-
-```sh
+### From CPAN
+```bash
 cpanm Alien::GGML
 ```
 
-### System vs. Share Install
-
-Control whether `Alien::GGML` uses a system library or builds from source via `ALIEN_INSTALL_TYPE`:
-
-- **Linux / macOS**:
-  ```sh
-  ALIEN_INSTALL_TYPE=system cpanm Alien::GGML
-  ALIEN_INSTALL_TYPE=share  cpanm Alien::GGML
-  ```
-- **Windows (PowerShell)**:
-  ```powershell
-  $env:ALIEN_INSTALL_TYPE = 'system'; cpanm Alien::GGML
-  $env:ALIEN_INSTALL_TYPE = 'share';  cpanm Alien::GGML
-  ```
-
-#### Installing `ggml` as a System Package
-
-- **Debian / Ubuntu (`apt`)**:
-  ```sh
-  sudo apt-get update && sudo apt-get install -y libggml-dev pkg-config
-  ```
-  *(If `libggml-dev` is not yet packaged for your release, use `ALIEN_INSTALL_TYPE=share`.)*
-- **macOS (`brew`)**:
-  ```sh
-  brew install pkg-config cmake
-  # If a ggml formula is available in your tap, install it and ensure PKG_CONFIG_PATH includes it;
-  # otherwise Alien::GGML will build from source in share mode.
-  ```
-- **Windows (`vcpkg`)**:
-  ```powershell
-  vcpkg install ggml
-  # Add the vcpkg pkgconfig directory to PKG_CONFIG_PATH, or use ALIEN_INSTALL_TYPE=share.
-  ```
+### From Source
+From the `PDL/Alien-GGML/` directory:
+```bash
+cpanm --installdeps .
+perl Makefile.PL
+make
+make test
+sudo make install
+```
+*(If the required native C/C++ library is not installed on the system, `Makefile.PL` exits cleanly with status 0 without generating a `Makefile` — standard CPAN Testers `NA` behavior.)*
 
 ## Usage
 
-### XS (`Makefile.PL` with `Alien::Base::Wrapper`)
-
 ```perl
-use ExtUtils::MakeMaker;
-use Alien::Base::Wrapper ();
-
-WriteMakefile(
-    Alien::Base::Wrapper->new('Alien::GGML')->mm_args2(
-        NAME => 'PDL::ML::Engine::GGML',
-    ),
-);
-```
-
-### FFI (`FFI::Platypus`)
-
-```perl
-use FFI::Platypus 2.00;
 use Alien::GGML;
-
-my $ffi = FFI::Platypus->new(
-    api => 2,
-    lib => [ Alien::GGML->dynamic_libs ],
-);
 ```
 
-*(Note: `share` installs build static archives for XS linking; `dynamic_libs` is populated when a system shared library is used.)*
+Run `perldoc Alien::GGML` for full API documentation and examples.
 
-## Inspecting Your Installation
+## Documentation & Support
 
-Run the bundled inspection script:
+- **Perldoc:** `perldoc Alien::GGML`
+- **MetaCPAN:** <https://metacpan.org/release/Alien-GGML>
+- **Issues:** <https://github.com/PDLPorters/Alien-GGML/issues>
 
-```sh
-perl examples/check_alien.pl
-```
+## License
 
-## Documentation
+Copyright 2026 C.J. Collier and contributors.
 
-For complete documentation and tutorials, see the POD:
-
-```sh
-perldoc Alien::GGML
-```
+This library is free software; you can redistribute it and/or modify it under
+the same terms as Perl itself (the Artistic License 1.0 or the GNU General
+Public License version 1 or later).
