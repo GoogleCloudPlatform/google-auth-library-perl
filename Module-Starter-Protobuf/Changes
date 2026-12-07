@@ -1,5 +1,9 @@
 Revision history for Module-Starter-Protobuf
 
+0.073  2026-12-07
+        - Replace leftover JSON::MaybeXS imports in generated test templates with core JSON::PP.
+        - Remove stale tracked META.yml (generated fresh by make dist).
+
 0.072  2026-12-07
         - Switch license to the same terms as Perl itself (perl_5) for this distribution, inline POD, and generated Makefile.PL templates.
         - Rewrite README.md with quick-start installation instructions and add Debian/Ubuntu/Rocky verification Dockerfiles.

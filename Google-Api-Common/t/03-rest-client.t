@@ -4,7 +4,7 @@ use warnings;
 use Test::More;
 use Test::LWP::UserAgent;
 use HTTP::Response;
-use JSON::MaybeXS qw(encode_json);
+use JSON::PP qw(encode_json);
 
 use Google::Cloud::REST::Client;
 
