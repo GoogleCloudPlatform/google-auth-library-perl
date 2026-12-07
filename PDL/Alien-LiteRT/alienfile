@@ -34,3 +34,34 @@ sys {
     $build->runtime_prop->{version} = 'system';
   };
 };
+
+share {
+  requires 'Alien::cmake3' => '0.02';
+
+  start_url 'https://github.com/google-ai-edge/LiteRT/archive/refs/tags/v1.4.0.tar.gz';
+  plugin Download => ();
+  plugin Extract  => 'tar.gz';
+  plugin 'Build::CMake' => ();
+
+  build [
+    [
+      '%{cmake}',
+      @{ meta->prop->{plugin_build_cmake}->{args} },
+      '-DTFLITE_ENABLE_XNNPACK=OFF',
+      '-DTFLITE_ENABLE_RUY=OFF',
+      '-DBUILD_SHARED_LIBS=ON',
+      '-S', '%{.install.extract}/tflite/c',
+      '-B', '_build',
+    ],
+    [ '%{cmake}', '--build', '_build', '--parallel' ],
+    [ '%{cmake}', '--install', '_build' ],
+  ];
+
+  gather sub {
+    my ($build) = @_;
+    my $prefix = $build->runtime_prop->{prefix};
+    $build->runtime_prop->{cflags}  = "-I$prefix/include";
+    $build->runtime_prop->{libs}    = "-L$prefix/lib -ltensorflowlite_c";
+    $build->runtime_prop->{version} = '1.4.0';
+  };
+};
