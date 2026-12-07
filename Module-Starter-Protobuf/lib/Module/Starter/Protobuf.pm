@@ -500,7 +500,7 @@ Version 0.071
       --grpc-target=spanner.googleapis.com:443 \
       --dir=Google-Cloud-Spanner-V1 \
       --module-version=0.05 \
-      --license=apache_2_0
+      --license=perl_5
 
     # Or via module-starter:
     module-starter --plugin=Module::Starter::Protobuf ...
