@@ -55,6 +55,7 @@ t/19-gcloud-auth-cli-execution.t
 t/90-manifest.t
 t/92-pod.t
 t/93-pod-coverage.t
+t/lib/MockUA.pm
 tests.yml
 THANKS.md
 TODO.txt

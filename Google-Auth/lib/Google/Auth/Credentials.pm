@@ -66,12 +66,15 @@ has transport => (
 
 sub _build_transport {
   my ($self) = @_;
-  if ( $self->can('ua')
-    && defined $self->ua
-    && eval { $self->ua->isa('LWP::UserAgent') })
-  {
-    require Google::Cloud::Transport::Adapter::LWP;
-    return Google::Cloud::Transport::Adapter::LWP->new(user_agent => $self->ua);
+  if ($self->can('ua') && defined $self->ua) {
+    if (eval { $self->ua->can('_is_google_transport') }) {
+      return $self->ua;
+    }
+    if (eval { $self->ua->isa('LWP::UserAgent') }) {
+      require Google::Cloud::Transport::Adapter::LWP;
+      return Google::Cloud::Transport::Adapter::LWP->new(
+        user_agent => $self->ua);
+    }
   }
   require Google::Cloud::Transport::Adapter::HTTPTiny;
   return Google::Cloud::Transport::Adapter::HTTPTiny->new();
