@@ -1,5 +1,10 @@
 Revision history for Google-Api-Common
 
+0.063  2026-12-07
+        - Switch license to the same terms as Perl itself (perl_5) and sync inline POD VERSION/LICENSE headers.
+        - Rewrite README.md with quick-start installation instructions and add Debian/Ubuntu/Rocky verification Dockerfiles.
+        - Declare Test::Exception and Test::MockModule in TEST_REQUIRES and skip optional LWP/AnyEvent tests when those modules are not installed.
+
 0.062  2026-12-05
         - Replace JSON::MaybeXS with Google::Api::Common::JSON (core JSON::PP + Cpanel::JSON::XS); default to Perl core HTTP::Tiny transport adapter.
 

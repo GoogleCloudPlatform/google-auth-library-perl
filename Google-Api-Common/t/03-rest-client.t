@@ -1,3 +1,4 @@
+BEGIN { eval { require LWP::UserAgent; require Test::LWP::UserAgent; 1 } or do { require Test::More; Test::More::plan(skip_all => 'LWP::UserAgent and Test::LWP::UserAgent required for LWP REST client tests'); }; }
 use strict;
 use warnings;
 use Test::More;

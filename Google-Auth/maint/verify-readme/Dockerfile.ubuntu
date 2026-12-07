@@ -1,0 +1,7 @@
+FROM google-api-common-verify-ubuntu
+ENV DEBIAN_FRONTEND=noninteractive
+RUN apt-get update && apt-get install -y     perl perl-modules cpanminus gcc make libssl-dev  && rm -rf /var/lib/apt/lists/*
+WORKDIR /src/Google-Auth
+COPY Google-Auth/ .
+RUN cpanm --installdeps .  && perl Makefile.PL  && make  && make test  && make install
+RUN perl -MGoogle::Auth::DefaultCredentials -e '1' && command -v gcloud-auth

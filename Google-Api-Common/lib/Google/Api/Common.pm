@@ -6,7 +6,7 @@ use warnings;
 use Google::Cloud::ClientBase;
 use Google::Cloud::REST::Client;
 
-our $VERSION = '0.062';
+our $VERSION = '0.063';
 
 1;
 
@@ -20,7 +20,7 @@ Google::Api::Common - Core transport, REST client, and googleapis schemas
 
 =head1 VERSION
 
-Version 0.062
+Version 0.063
 
 =head1 SYNOPSIS
 
@@ -152,6 +152,6 @@ C.J. Collier E<lt>cjac@google.comE<gt>
 
 Copyright (c) 2026 Google LLC and contributors.
 
-Licensed under the Apache License, Version 2.0.
+This library is free software; you can redistribute it and/or modify it under the same terms as Perl itself.
 
 =cut

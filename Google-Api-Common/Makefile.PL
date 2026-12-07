@@ -9,13 +9,15 @@ my %WriteMakefileArgs = (
     AUTHOR           => ['Google LLC'],
     VERSION_FROM     => 'lib/Google/Api/Common.pm',
     ABSTRACT_FROM    => 'lib/Google/Api/Common.pm',
-    LICENSE => 'apache',
+    LICENSE => 'perl_5',
     MIN_PERL_VERSION => '5.008003',
     CONFIGURE_REQUIRES => {
         'ExtUtils::MakeMaker' => '0',
     },
     TEST_REQUIRES => {
-        'Test::More' => '0',
+        'Test::Exception'  => '0',
+        'Test::MockModule' => '0',
+        'Test::More'       => '0',
     },
     PREREQ_PM => {
         'Protobuf'       => '0.01',

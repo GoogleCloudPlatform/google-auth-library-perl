@@ -11,7 +11,7 @@ use File::Spec;
 use File::Basename qw(basename);
 use File::Which qw(which);
 
-our $VERSION = '0.071';
+our $VERSION = '0.072';
 
 sub create_distro {
     my ($self, %args) = @_;
@@ -1177,7 +1177,7 @@ Module::Starter::Protobuf::Base - Shared base class for Module::Starter::Protobu
 
 =head1 VERSION
 
-Version 0.071
+Version 0.072
 
 =head1 SYNOPSIS
 

@@ -9,7 +9,7 @@ use Path::Tiny qw(path);
 use File::Spec;
 use Carp qw(croak);
 
-our $VERSION = '0.071';
+our $VERSION = '0.072';
 
 sub _get_methods_code {
     my ($self, $methods) = @_;
@@ -488,7 +488,7 @@ Module::Starter::Protobuf - Generate Perl Protobuf and gRPC/REST distributions
 
 =head1 VERSION
 
-Version 0.071
+Version 0.072
 
 =head1 SYNOPSIS
 
@@ -500,7 +500,7 @@ Version 0.071
       --grpc-target=spanner.googleapis.com:443 \
       --dir=Google-Cloud-Spanner-V1 \
       --module-version=0.05 \
-      --license=apache_2_0
+      --license=perl_5
 
     # Or via module-starter:
     module-starter --plugin=Module::Starter::Protobuf ...

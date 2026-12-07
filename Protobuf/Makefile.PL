@@ -1,6 +1,6 @@
 use strict;
 use warnings;
-our $VERSION = '0.144';
+our $VERSION = '0.145';
 BEGIN {
     $ENV{PACKAGE_STASH_IMPLEMENTATION} ||= 'PP';
     $ENV{MOO_XS_DISABLE} ||= '1';
@@ -880,7 +880,7 @@ WriteMakefile(
         'Devel::PPPort'       => 0,
     },
     AUTHOR            => 'C.J. Collier <cjac@colliertech.org>',
-    LICENSE           => 'apache_2_0',
+    LICENSE           => 'perl_5',
     DEFINE            => '-DUPB_BOOTSTRAP_STAGE=0' . ($is_google3_dev ? ' -DGOOGLE3' : ''),
     INC               => do {
         my $inc = $use_system_upb
