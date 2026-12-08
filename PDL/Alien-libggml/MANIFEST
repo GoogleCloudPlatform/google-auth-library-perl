@@ -6,5 +6,5 @@ Makefile.PL
 README.md
 alienfile
 examples/check_alien.pl
-lib/Alien/GGML.pm
+lib/Alien/libggml.pm
 t/01-basic.t

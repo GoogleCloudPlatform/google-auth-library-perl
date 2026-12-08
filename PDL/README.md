@@ -11,7 +11,7 @@ This directory bundles the Perl Data Language (PDL) I/O, ML, edge inference, and
 | `Alien-Arrow` | https://github.com/PDLPorters/Alien-Arrow |
 | `Alien-DuckDB` | https://github.com/PDLPorters/Alien-DuckDB |
 | `Alien-FAISS` | https://github.com/PDLPorters/Alien-FAISS |
-| `Alien-GGML` | https://github.com/PDLPorters/Alien-GGML |
+| `Alien-libggml` | https://github.com/PDLPorters/Alien-libggml |
 | `Alien-LibTorch` | https://github.com/PDLPorters/Alien-LibTorch |
 | `Alien-LiteRT` | https://github.com/PDLPorters/Alien-LiteRT |
 | `Alien-MLPack` | https://github.com/PDLPorters/Alien-MLPack |

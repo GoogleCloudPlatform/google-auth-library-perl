@@ -1,11 +1,11 @@
-package Alien::GGML;
+package Alien::libggml;
 
 use 5.010;
 use strict;
 use warnings;
 use parent qw(Alien::Base);
 
-our $VERSION = '0.003';
+our $VERSION = '0.004';
 
 sub Inline {
   my ($self, $lang) = @_;
@@ -21,7 +21,7 @@ __END__
 
 =head1 NAME
 
-Alien::GGML - Find or build the ggml tensor library
+Alien::libggml - Find or build the ggml tensor library
 
 =head1 SYNOPSIS
 
@@ -29,7 +29,7 @@ Alien::GGML - Find or build the ggml tensor library
     use Alien::Base::Wrapper ();
 
     WriteMakefile(
-        Alien::Base::Wrapper->new('Alien::GGML')->mm_args2(
+        Alien::Base::Wrapper->new('Alien::libggml')->mm_args2(
             NAME => 'PDL::ML::Engine::GGML',
         ),
     );
@@ -37,11 +37,11 @@ Alien::GGML - Find or build the ggml tensor library
 Or at runtime with FFI::Platypus:
 
     use FFI::Platypus;
-    use Alien::GGML;
+    use Alien::libggml;
 
     my $ffi = FFI::Platypus->new(
         api => 2,
-        lib => [ Alien::GGML->dynamic_libs ],
+        lib => [ Alien::libggml->dynamic_libs ],
     );
 
 =head1 DESCRIPTION
@@ -49,7 +49,7 @@ Or at runtime with FFI::Platypus:
 This distribution provides the C<ggml> tensor computation library so that it can
 be used by other Perl and L<PDL> distributions (including future C<cgraph>
 broadcastloop pluggability). If C<ggml> is already installed on the system and
-discoverable via C<pkg-config>, C<Alien::GGML> uses the system library;
+discoverable via C<pkg-config>, C<Alien::libggml> uses the system library;
 otherwise it downloads and builds C<ggml> from source using CMake.
 
 =head1 METHODS
@@ -59,7 +59,7 @@ C<dynamic_libs>, and C<version>.
 
 =head1 TUTORIAL
 
-=head2 Consuming Alien::GGML in an XS Distribution
+=head2 Consuming Alien::libggml in an XS Distribution
 
 Use L<Alien::Base::Wrapper> in your F<Makefile.PL> to automatically inject the
 compiler and linker flags required to build against C<ggml>:
@@ -70,12 +70,12 @@ compiler and linker flags required to build against C<ggml>:
     use Alien::Base::Wrapper ();
 
     WriteMakefile(
-        Alien::Base::Wrapper->new('Alien::GGML')->mm_args2(
+        Alien::Base::Wrapper->new('Alien::libggml')->mm_args2(
             NAME          => 'PDL::ML::Engine::GGML',
             VERSION_FROM  => 'lib/PDL/ML/Engine/GGML.pm',
             CONFIGURE_REQUIRES => {
                 'Alien::Base::Wrapper' => '0',
-                'Alien::GGML'          => '0.001',
+                'Alien::libggml'          => '0.001',
                 'ExtUtils::MakeMaker'  => '6.52',
             },
         ),
@@ -103,7 +103,7 @@ In your XS file, include C<E<lt>ggml.hE<gt>> and call the C<ggml> C API directly
         OUTPUT:
             RETVAL
 
-=head2 Using Alien::GGML with FFI::Platypus
+=head2 Using Alien::libggml with FFI::Platypus
 
 When C<ggml> is installed as a shared library (for example via a system package
 with C<pkg-config>), L<FFI::Platypus> can bind to it at runtime using
@@ -112,9 +112,9 @@ C<dynamic_libs>:
     use strict;
     use warnings;
     use FFI::Platypus 2.00;
-    use Alien::GGML;
+    use Alien::libggml;
 
-    my @libs = Alien::GGML->dynamic_libs;
+    my @libs = Alien::libggml->dynamic_libs;
     die 'No shared libraries found (share installs build static archives)'
         unless @libs;
 
@@ -141,22 +141,22 @@ Linux, macOS, and Windows:
 =item * B<Force a system install> (fail if C<pkg-config> cannot find C<ggml>):
 
     # Linux / macOS
-    ALIEN_INSTALL_TYPE=system cpanm Alien::GGML
+    ALIEN_INSTALL_TYPE=system cpanm Alien::libggml
 
     # Windows (PowerShell)
-    $env:ALIEN_INSTALL_TYPE = 'system'; cpanm Alien::GGML
+    $env:ALIEN_INSTALL_TYPE = 'system'; cpanm Alien::libggml
 
 =item * B<Force a share install> (always download and build C<ggml> from source via CMake):
 
     # Linux / macOS
-    ALIEN_INSTALL_TYPE=share cpanm Alien::GGML
+    ALIEN_INSTALL_TYPE=share cpanm Alien::libggml
 
     # Windows (PowerShell)
-    $env:ALIEN_INSTALL_TYPE = 'share'; cpanm Alien::GGML
+    $env:ALIEN_INSTALL_TYPE = 'share'; cpanm Alien::libggml
 
 =back
 
-If C<ALIEN_INSTALL_TYPE> is unset, C<Alien::GGML> probes C<pkg-config> for
+If C<ALIEN_INSTALL_TYPE> is unset, C<Alien::libggml> probes C<pkg-config> for
 C<ggml> first and falls back to building from source if not found.
 
 =head2 Inspecting the Installation

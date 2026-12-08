@@ -1,4 +1,4 @@
-# Alien::GGML
+# Alien::libggml
 
 Locate or provide GGML tensor library for Perl.
 
@@ -37,11 +37,11 @@ choco install strawberryperl
 
 ### From CPAN
 ```bash
-cpanm Alien::GGML
+cpanm Alien::libggml
 ```
 
 ### From Source
-From the `PDL/Alien-GGML/` directory:
+From the `PDL/Alien-libggml/` directory:
 ```bash
 cpanm --installdeps .
 perl Makefile.PL
@@ -49,21 +49,20 @@ make
 make test
 sudo make install
 ```
-*(If the required native C/C++ library is not installed on the system, `Makefile.PL` exits cleanly with status 0 without generating a `Makefile` — standard CPAN Testers `NA` behavior.)*
 
 ## Usage
 
 ```perl
-use Alien::GGML;
+use Alien::libggml;
 ```
 
-Run `perldoc Alien::GGML` for full API documentation and examples.
+Run `perldoc Alien::libggml` for full API documentation and examples.
 
 ## Documentation & Support
 
-- **Perldoc:** `perldoc Alien::GGML`
-- **MetaCPAN:** <https://metacpan.org/release/Alien-GGML>
-- **Issues:** <https://github.com/PDLPorters/Alien-GGML/issues>
+- **Perldoc:** `perldoc Alien::libggml`
+- **MetaCPAN:** <https://metacpan.org/release/Alien-libggml>
+- **Issues:** <https://github.com/PDLPorters/Alien-libggml/issues>
 
 ## License
 

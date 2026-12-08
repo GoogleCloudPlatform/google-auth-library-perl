@@ -2,8 +2,8 @@ FROM debian:sid
 ENV DEBIAN_FRONTEND=noninteractive
 RUN apt-get update && apt-get install -y perl cpanminus pkg-config libalien-build-perl gcc g++ make cmake  libggml-dev libcrypt-dev\
  && rm -rf /var/lib/apt/lists/*
-WORKDIR /src/Alien-GGML
-COPY PDL/Alien-GGML/ .
+WORKDIR /src/Alien-libggml
+COPY PDL/Alien-libggml/ .
 RUN (cpanm --installdeps . || true) \
  && perl Makefile.PL \
  && (test ! -f Makefile || (make && make test && make install))
