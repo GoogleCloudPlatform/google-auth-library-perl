@@ -41,7 +41,7 @@ jobs:
         with:
           target-setup-perl: false
           target-install-dist-perl-deps: true
-          dist-perl-deps-configure: ${{ matrix.alien-install-type == 'share' && 'Alien::Build::MM Alien::cmake3' || 'Alien::Build::MM' }}
+          dist-perl-deps-configure: Alien::Build::MM ${{ matrix.alien-install-type == 'share' && 'Alien::cmake3' || '' }}
           target-test: true
           github-token: ${{ secrets.GITHUB_TOKEN }}
 
