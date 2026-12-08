@@ -3,8 +3,8 @@ RUN dnf install -y dnf-plugins-core epel-release \
  && dnf config-manager --set-enabled crb \
  && dnf install --enablerepo=epel -y perl perl-core perl-App-cpanminus perl-LWP-Protocol-https pkgconfig gcc gcc-c++ make cmake \
  && dnf clean all
-WORKDIR /src/Alien-GGML
-COPY PDL/Alien-GGML/ .
+WORKDIR /src/Alien-libggml
+COPY PDL/Alien-libggml/ .
 RUN (cpanm --installdeps . || true) \
  && perl Makefile.PL \
  && (test ! -f Makefile || (make && make test && make install))

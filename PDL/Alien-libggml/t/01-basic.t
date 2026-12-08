@@ -2,9 +2,9 @@ use strict;
 use warnings;
 use Test::More;
 use Test::Alien;
-use Alien::GGML;
+use Alien::libggml;
 
-alien_ok 'Alien::GGML';
+alien_ok 'Alien::libggml';
 
 my $xs = <<'END_XS';
 #include "EXTERN.h"
