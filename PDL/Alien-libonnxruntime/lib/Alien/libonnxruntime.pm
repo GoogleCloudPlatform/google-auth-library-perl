@@ -1,10 +1,10 @@
-package Alien::ONNXRuntime;
+package Alien::libonnxruntime;
 
 use strict;
 use warnings;
 use base qw(Alien::Base);
 
-our $VERSION = '0.013';
+our $VERSION = '0.014';
 
 sub Inline {
   my ($class, $lang) = @_;
@@ -22,29 +22,29 @@ __END__
 
 =head1 NAME
 
-Alien::ONNXRuntime - Find or build ONNX Runtime C library for Perl
+Alien::libonnxruntime - Find or build ONNX Runtime C library for Perl
 
 =head1 SYNOPSIS
 
-    use Alien::ONNXRuntime;
+    use Alien::libonnxruntime;
 
-    my $cflags = Alien::ONNXRuntime->cflags;
-    my $libs   = Alien::ONNXRuntime->libs;
+    my $cflags = Alien::libonnxruntime->cflags;
+    my $libs   = Alien::libonnxruntime->libs;
 
     # With ExtUtils::MakeMaker:
     use ExtUtils::MakeMaker;
     WriteMakefile(
         NAME => 'My::Binding',
-        INC  => Alien::ONNXRuntime->cflags,
-        LIBS => [ Alien::ONNXRuntime->libs ],
+        INC  => Alien::libonnxruntime->cflags,
+        LIBS => [ Alien::libonnxruntime->libs ],
     );
 
     # With Inline::C / Inline::CPP:
-    use Inline with => 'Alien::ONNXRuntime';
+    use Inline with => 'Alien::libonnxruntime';
 
 =head1 DESCRIPTION
 
-C<Alien::ONNXRuntime> discovers a system installation of C<onnxruntime> (via
+C<Alien::libonnxruntime> discovers a system installation of C<onnxruntime> (via
 C<pkg-config>, standard system paths, or Homebrew on macOS) and exposes
 its compiler and linker flags through the standard L<Alien::Base>
 interface.
@@ -57,7 +57,7 @@ L<Inline::C>, L<Inline::CPP>, and L<Inline::Pdlpp>.
 
 =head1 TUTORIAL
 
-    perl -MAlien::ONNXRuntime -e 'print "cflags: ", Alien::ONNXRuntime->cflags, "\nlibs:   ", Alien::ONNXRuntime->libs, "\n"'
+    perl -MAlien::libonnxruntime -e 'print "cflags: ", Alien::libonnxruntime->cflags, "\nlibs:   ", Alien::libonnxruntime->libs, "\n"'
 
 =head1 AUTHOR
 

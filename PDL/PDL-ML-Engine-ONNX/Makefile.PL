@@ -2,11 +2,11 @@ use 5.010;
 use strict;
 use warnings;
 use ExtUtils::MakeMaker;
-use Alien::ONNXRuntime;
+use Alien::libonnxruntime;
 use PDL::Core::Dev;
 
-my $cflags  = Alien::ONNXRuntime->cflags // '';
-my $libs    = Alien::ONNXRuntime->libs   // '-lonnxruntime';
+my $cflags  = Alien::libonnxruntime->cflags // '';
+my $libs    = Alien::libonnxruntime->libs   // '-lonnxruntime';
 my $pdl_inc = PDL::Core::Dev::PDL_INCLUDE();
 
 WriteMakefile(
@@ -17,7 +17,7 @@ WriteMakefile(
     LICENSE            => 'perl_5',
     MIN_PERL_VERSION   => '5.010',
     CONFIGURE_REQUIRES => {
-        'Alien::ONNXRuntime'  => '0.011',
+        'Alien::libonnxruntime' => '0.014',
         'ExtUtils::MakeMaker' => '0',
         'PDL'                 => '2.093',
     },
