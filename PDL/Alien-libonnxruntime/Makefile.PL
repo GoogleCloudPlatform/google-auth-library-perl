@@ -6,10 +6,10 @@ use Alien::Build::MM;
 my $abmm = Alien::Build::MM->new;
 
 WriteMakefile($abmm->mm_args(
-  ABSTRACT_FROM => 'lib/Alien/ONNXRuntime.pm',
-  DISTNAME      => 'Alien-ONNXRuntime',
-  NAME          => 'Alien::ONNXRuntime',
-  VERSION_FROM  => 'lib/Alien/ONNXRuntime.pm',
+  ABSTRACT_FROM => 'lib/Alien/libonnxruntime.pm',
+  DISTNAME      => 'Alien-libonnxruntime',
+  NAME          => 'Alien::libonnxruntime',
+  VERSION_FROM  => 'lib/Alien/libonnxruntime.pm',
   AUTHOR        => 'C.J. Collier <cjac@google.com>',
   LICENSE       => 'perl_5',
   CONFIGURE_REQUIRES => {
@@ -31,11 +31,11 @@ WriteMakefile($abmm->mm_args(
     resources => {
       repository => {
         type => 'git',
-        url  => 'https://github.com/PDLPorters/Alien-ONNXRuntime.git',
-        web  => 'https://github.com/PDLPorters/Alien-ONNXRuntime',
+        url  => 'https://github.com/PDLPorters/Alien-libonnxruntime.git',
+        web  => 'https://github.com/PDLPorters/Alien-libonnxruntime',
       },
       bugtracker => {
-        web => 'https://github.com/PDLPorters/Alien-ONNXRuntime/issues',
+        web => 'https://github.com/PDLPorters/Alien-libonnxruntime/issues',
       },
     },
   },

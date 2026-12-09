@@ -2,8 +2,8 @@ FROM debian:sid
 ENV DEBIAN_FRONTEND=noninteractive
 RUN apt-get update && apt-get install -y perl cpanminus pkg-config libalien-build-perl gcc g++ make  libonnxruntime-dev\
  && rm -rf /var/lib/apt/lists/*
-WORKDIR /src/Alien-ONNXRuntime
-COPY PDL/Alien-ONNXRuntime/ .
+WORKDIR /src/Alien-libonnxruntime
+COPY PDL/Alien-libonnxruntime/ .
 RUN (cpanm --installdeps . || true) \
  && perl Makefile.PL \
  && (test ! -f Makefile || (make && make test && make install))

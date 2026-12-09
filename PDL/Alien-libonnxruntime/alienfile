@@ -73,6 +73,6 @@ sys {
 };
 
 share {
-  start_url 'https://github.com/PDLPorters/Alien-ONNXRuntime';
+  start_url 'https://github.com/PDLPorters/Alien-libonnxruntime';
   plugin 'Build::CMake';
 };

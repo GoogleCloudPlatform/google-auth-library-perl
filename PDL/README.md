@@ -15,7 +15,7 @@ This directory bundles the Perl Data Language (PDL) I/O, ML, edge inference, and
 | `Alien-LibTorch` | https://github.com/PDLPorters/Alien-LibTorch |
 | `Alien-LiteRT` | https://github.com/PDLPorters/Alien-LiteRT |
 | `Alien-MLPack` | https://github.com/PDLPorters/Alien-MLPack |
-| `Alien-ONNXRuntime` | https://github.com/PDLPorters/Alien-ONNXRuntime |
+| `Alien-libonnxruntime` | https://github.com/PDLPorters/Alien-libonnxruntime |
 | `Alien-SentencePiece` | https://github.com/PDLPorters/Alien-SentencePiece |
 | `Alien-TensorRT` | https://github.com/PDLPorters/Alien-TensorRT |
 | `Alien-TensorRT-EdgeLLM` | https://github.com/PDLPorters/Alien-TensorRT-EdgeLLM |

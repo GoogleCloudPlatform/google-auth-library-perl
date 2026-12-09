@@ -1,6 +1,6 @@
 alienfile
 Changes
-lib/Alien/ONNXRuntime.pm
+lib/Alien/libonnxruntime.pm
 LICENSE
 Makefile.PL
 MANIFEST

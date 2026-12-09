@@ -1,4 +1,4 @@
-# Alien::ONNXRuntime
+# Alien::libonnxruntime
 
 Locate or provide ONNX Runtime C/C++ libraries.
 
@@ -37,11 +37,11 @@ choco install strawberryperl
 
 ### From CPAN
 ```bash
-cpanm Alien::ONNXRuntime
+cpanm Alien::libonnxruntime
 ```
 
 ### From Source
-From the `PDL/Alien-ONNXRuntime/` directory:
+From the `PDL/Alien-libonnxruntime/` directory:
 ```bash
 cpanm --installdeps .
 perl Makefile.PL
@@ -54,16 +54,16 @@ sudo make install
 ## Usage
 
 ```perl
-use Alien::ONNXRuntime;
+use Alien::libonnxruntime;
 ```
 
-Run `perldoc Alien::ONNXRuntime` for full API documentation and examples.
+Run `perldoc Alien::libonnxruntime` for full API documentation and examples.
 
 ## Documentation & Support
 
-- **Perldoc:** `perldoc Alien::ONNXRuntime`
-- **MetaCPAN:** <https://metacpan.org/release/Alien-ONNXRuntime>
-- **Issues:** <https://github.com/PDLPorters/Alien-ONNXRuntime/issues>
+- **Perldoc:** `perldoc Alien::libonnxruntime`
+- **MetaCPAN:** <https://metacpan.org/release/Alien-libonnxruntime>
+- **Issues:** <https://github.com/PDLPorters/Alien-libonnxruntime/issues>
 
 ## License
 
