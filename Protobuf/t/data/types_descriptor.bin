@@ -1,90 +1,0 @@
-
-ü
-types.protoProtobuf"Å
-Types
-
-opt_double (R	optDouble
-	opt_float (RoptFloat
-	opt_int32 (RoptInt32
-	opt_int64 (RoptInt64
-
-opt_uint32 (R	optUint32
-
-opt_uint64 (R	optUint64
-
-opt_sint32 (R	optSint32
-
-opt_sint64 (R	optSint64
-opt_fixed32	 (R
-optFixed32
-opt_fixed64
- (R
-optFixed64!
-opt_sfixed32 (RoptSfixed32!
-opt_sfixed64 (RoptSfixed64
-opt_bool (RoptBool
-
-opt_string (	R	optString
-	opt_bytes (RoptBytes/
-opt_enum (2.Protobuf.Types.EnumRoptEnum8
-opt_message (2.Protobuf.Types.MessageR
-optMessage
-
-req_double (R	reqDouble
-	req_float (RreqFloat
-	req_int32 (RreqInt32
-	req_int64 (RreqInt64
-
-req_uint32 (R	reqUint32
-
-req_uint64 (R	reqUint64
-
-req_sint32 (R	reqSint32
-
-req_sint64 (R	reqSint64
-req_fixed32 (R
-reqFixed32
-req_fixed64 (R
-reqFixed64!
-req_sfixed32 (RreqSfixed32!
-req_sfixed64 (RreqSfixed64
-req_bool (RreqBool
-
-req_string (	R	reqString
-	req_bytes  (RreqBytes/
-req_enum! (2.Protobuf.Types.EnumRreqEnum8
-req_message" (2.Protobuf.Types.MessageR
-reqMessage
-
-rep_double# (R	repDouble
-	rep_float$ (RrepFloat
-	rep_int32% (RrepInt32
-	rep_int64& (RrepInt64
-
-rep_uint32' (R	repUint32
-
-rep_uint64( (R	repUint64
-
-rep_sint32) (R	repSint32
-
-rep_sint64* (R	repSint64
-rep_fixed32+ (R
-repFixed32
-rep_fixed64, (R
-repFixed64!
-rep_sfixed32- (RrepSfixed32!
-rep_sfixed64. (RrepSfixed64
-rep_bool/ (RrepBool
-
-rep_string0 (	R	repString
-	rep_bytes1 (RrepBytes/
-rep_enum2 (2.Protobuf.Types.EnumRrepEnum8
-rep_message3 (2.Protobuf.Types.MessageR
-repMessage$
-Message
-t_string (	RtString"
-Enum
-
-value1
-
-value2BH
