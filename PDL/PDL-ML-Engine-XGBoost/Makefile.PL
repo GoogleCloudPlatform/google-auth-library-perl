@@ -39,7 +39,7 @@ WriteMakefile(
         'ExtUtils::MakeMaker' => '0',
         'PDL'                 => '2.093',
     },
-    TEST_REQUIRES => { 'Test::More' => '0.88' },
+    TEST_REQUIRES => { 'Test::More' => '0.88', 'PDL::ML' => '0.002' },
     PREREQ_PM     => { 'PDL' => '2.093' },
     INC           => '-I. ' . $pdl_inc . ' ' . $cflags,
     XSMULTI       => 1,

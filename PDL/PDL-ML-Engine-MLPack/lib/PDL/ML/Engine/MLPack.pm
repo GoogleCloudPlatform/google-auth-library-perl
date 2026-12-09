@@ -2,6 +2,7 @@ package PDL::ML::Engine::MLPack;
 
 use strict;
 use warnings;
+use Carp qw(croak);
 use Exporter 'import';
 use XSLoader;
 
@@ -9,7 +10,7 @@ use PDL::Core;
 use PDL::Types;
 use PDL::Slices;
 
-our $VERSION = '0.015';
+our $VERSION = '0.016';
 
 our @EXPORT_OK = qw(
     mlpack_version
@@ -18,6 +19,60 @@ our @EXPORT_OK = qw(
 );
 
 XSLoader::load('PDL::ML::Engine::MLPack', $VERSION);
+
+sub engine_name     { return 'mlpack'; }
+sub backend_version { return mlpack_version(); }
+sub CLONE_SKIP      { 1 }
+
+sub new {
+    my ($class, %opts) = @_;
+    my $algo = $opts{algorithm} // 'linear_regression';
+    croak "Unsupported MLPack estimator algorithm '$algo' (supported: linear_regression)"
+        unless $algo eq 'linear_regression';
+    my $lambda = exists $opts{lambda} ? $opts{lambda} + 0.0 : 0.0;
+    my $ptr = _xs_lr_new($lambda);
+    return bless {
+        _ptr      => $ptr,
+        algorithm => $algo,
+        lambda    => $lambda,
+    }, $class;
+}
+
+sub fit {
+    my ($self, $x, $y) = @_;
+    croak 'fit($X, $y) requires feature matrix $X and target vector $y'
+        unless defined $x && defined $y;
+    _xs_lr_fit($self->{_ptr}, $x->double(), $y->double());
+    return $self;
+}
+
+sub predict {
+    my ($self, $x) = @_;
+    croak 'predict($X) requires a feature matrix $X' unless defined $x;
+    return _xs_lr_predict($self->{_ptr}, $x->double());
+}
+
+sub save {
+    my ($self, $path) = @_;
+    croak 'save($path) requires a file path' unless defined $path && length $path;
+    return _xs_lr_save($self->{_ptr}, $path);
+}
+
+sub load {
+    my ($class, $path) = @_;
+    croak 'load($path) requires a file path' unless defined $path && length $path;
+    my $ptr = _xs_lr_load($path);
+    return bless {
+        _ptr      => $ptr,
+        algorithm => 'linear_regression',
+    }, $class;
+}
+
+sub DESTROY {
+    my ($self) = @_;
+    _xs_lr_free($self->{_ptr}) if $self->{_ptr};
+    $self->{_ptr} = 0;
+}
 
 sub linear_regression {
     my ($x, $y, %opts) = @_;
