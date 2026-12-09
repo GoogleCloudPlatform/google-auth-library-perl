@@ -8,3 +8,4 @@ examples/quickstart.pl
 lib/PDL/IO/Safetensors.pm
 t/01-roundtrip.t
 t/02-disconfirmation.t
+t/hdr-metadata.t

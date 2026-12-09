@@ -19,10 +19,10 @@ WriteMakefile(
     CONFIGURE_REQUIRES => {
         'Alien::ONNXRuntime'  => '0.011',
         'ExtUtils::MakeMaker' => '0',
-        'PDL'                 => '2.080',
+        'PDL'                 => '2.093',
     },
-    TEST_REQUIRES => { 'Test::More' => '0.88' },
-    PREREQ_PM     => { 'PDL' => '2.080' },
+    TEST_REQUIRES => { 'PDL::ML' => '0.001', 'Test::More' => '0.88' },
+    PREREQ_PM     => { 'PDL' => '2.093' },
     INC           => '-I. ' . $pdl_inc . ' ' . $cflags,
     XSMULTI       => 1,
     LIBS          => [ $libs ],

@@ -15,11 +15,11 @@ my @lib_dirs = (
 );
 
 if ($^O eq 'darwin') {
-  my $brew = `brew --prefix 2>/dev/null`;
-  chomp $brew if defined $brew;
-  if ($brew && -d $brew) {
-    unshift @inc_dirs, "$brew/include", "$brew/include/onnxruntime";
-    unshift @lib_dirs, "$brew/lib";
+  for my $p ('/opt/homebrew', '/usr/local') {
+    if (-d $p) {
+      unshift @inc_dirs, "$p/include", "$p/include/onnxruntime";
+      unshift @lib_dirs, "$p/lib";
+    }
   }
 } elsif ($^O eq 'MSWin32') {
   my @win_prefixes = (
@@ -36,7 +36,9 @@ if ($^O eq 'darwin') {
 }
 
 
-plugin 'PkgConfig' => 'libonnxruntime';
+if (system('pkg-config', '--exists', 'libonnxruntime') == 0) {
+  plugin 'PkgConfig' => 'libonnxruntime';
+}
 
 probe sub {
   for my $d (@inc_dirs) {
@@ -48,7 +50,8 @@ probe sub {
 sys {
   gather sub {
     my ($build) = @_;
-    return if $build->runtime_prop->{cflags} || $build->runtime_prop->{libs};
+    return if defined($build->runtime_prop->{cflags}) && length($build->runtime_prop->{cflags})
+           && defined($build->runtime_prop->{libs})   && length($build->runtime_prop->{libs});
     my $inc = '';
     for my $d (@inc_dirs) {
       if (-f File::Spec->catfile($d, 'onnxruntime_c_api.h')) {
@@ -60,6 +63,7 @@ sys {
     for my $d (@lib_dirs) {
       if (-d $d) {
         $lib_flag .= " -L$d" if $d ne '/usr/lib';
+        $lib_flag .= " -Wl,-rpath,$d" if $^O eq 'darwin' && $d =~ /homebrew/;
       }
     }
     $build->runtime_prop->{cflags}  = $inc;
