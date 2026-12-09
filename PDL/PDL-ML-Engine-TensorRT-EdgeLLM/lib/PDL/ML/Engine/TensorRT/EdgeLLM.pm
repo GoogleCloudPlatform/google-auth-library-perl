@@ -22,6 +22,8 @@ sub DESTROY {
   $self->{_ptr} = 0;
 }
 
+sub CLONE_SKIP { 1 }
+
 1;
 
 __END__
@@ -33,5 +35,12 @@ PDL::ML::Engine::TensorRT::EdgeLLM - NVIDIA TensorRT-Edge-LLM inference engine f
 =head1 COPYRIGHT AND LICENSE
 
 Copyright (c) 2026 by Google LLC. Same terms as Perl itself.
+
+
+=head1 STABILITY NOTICE
+
+This distribution is a Wave 2+ Layer 3b engine outside the Wave 1
+L<PDL::ML> tensor-runner contract. Its API is anticipated to evolve in
+a future release to unify with L<PDL::ML>.
 
 =cut

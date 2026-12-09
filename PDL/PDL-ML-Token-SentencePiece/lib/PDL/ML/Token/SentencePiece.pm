@@ -42,6 +42,8 @@ sub decode {
     return $self->_decode_ids(\@ids);
 }
 
+sub CLONE_SKIP { 1 }
+
 1;
 
 __END__

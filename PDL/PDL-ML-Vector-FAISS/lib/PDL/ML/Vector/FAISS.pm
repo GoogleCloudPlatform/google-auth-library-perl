@@ -32,6 +32,8 @@ sub search {
     return $self->_xs_search($queries->float(), $k);
 }
 
+sub CLONE_SKIP { 1 }
+
 1;
 
 __END__

@@ -26,6 +26,8 @@ sub load_session {
     return PDL::ML::Engine::ONNX::Session::_xs_create($path);
 }
 
+sub CLONE_SKIP { 1 }
+
 1;
 
 __END__

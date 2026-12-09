@@ -155,6 +155,13 @@ script.
 
 Supports standard real numeric PDL types (C<byte>, C<short>, C<long>, C<longlong>, C<float>, C<double> as supported by the underlying library). Complex types (C<cfloat>, C<cdouble>) are not supported by this backend.
 
+
+=head1 STABILITY NOTICE
+
+This distribution is a Wave 2+ Layer 3b engine outside the Wave 1
+L<PDL::ML> tensor-runner contract. Its API is anticipated to evolve in
+a future release to unify with L<PDL::ML>.
+
 =head1 SEE ALSO
 
 L<PDL>, L<PDL::XGBoost>, L<PDL::Torch>, L<PDL::FAISS>, L<PDL::DuckDB>

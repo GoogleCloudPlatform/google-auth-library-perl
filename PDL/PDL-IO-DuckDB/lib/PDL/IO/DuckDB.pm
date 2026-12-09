@@ -24,6 +24,8 @@ sub duckdb_connect {
     return PDL::IO::DuckDB::Connection::_xs_open($path);
 }
 
+sub CLONE_SKIP { 1 }
+
 1;
 
 __END__

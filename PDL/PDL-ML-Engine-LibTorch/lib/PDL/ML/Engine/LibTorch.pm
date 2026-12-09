@@ -22,6 +22,8 @@ sub DESTROY {
   $self->{_ptr} = 0;
 }
 
+sub CLONE_SKIP { 1 }
+
 1;
 
 __END__
