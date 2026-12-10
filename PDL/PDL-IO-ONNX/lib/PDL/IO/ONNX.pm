@@ -125,33 +125,24 @@ sub ronnx {
         elsif ($gfn == 5) {
           my $t = _decode_tensor($gval);
           my $tname = $t->{name} || '';
-          if (defined $t->{pdl}) {
-            $t->{pdl}->sethdr({
-              name   => $tname,
-              format => 'onnx',
-              meta   => {
-                (defined $model{ir_version}    ? (ir_version    => $model{ir_version})    : ()),
-                (defined $model{producer_name} ? (producer_name => $model{producer_name}) : ()),
-              },
-            });
-          }
           $model{initializers}{$tname} = $t->{pdl} // $t;
         }
       }
     }
   }
   # Attach final metadata_props + ir_version + producer_name to all initializer ndarrays
+  my %common_meta = (
+    %{ $model{metadata_props} },
+    (defined $model{ir_version}    ? (ir_version    => $model{ir_version})    : ()),
+    (defined $model{producer_name} ? (producer_name => $model{producer_name}) : ()),
+  );
   for my $tname (keys %{ $model{initializers} }) {
     my $pdl = $model{initializers}{$tname};
     if (ref($pdl) && eval { $pdl->isa('PDL') }) {
       $pdl->sethdr({
         name   => $tname,
         format => 'onnx',
-        meta   => {
-          %{ $model{metadata_props} },
-          (defined $model{ir_version}    ? (ir_version    => $model{ir_version})    : ()),
-          (defined $model{producer_name} ? (producer_name => $model{producer_name}) : ()),
-        },
+        meta   => { %common_meta },
       });
     }
   }

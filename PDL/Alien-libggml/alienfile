@@ -83,7 +83,7 @@ share {
         }
         my @found  = map { s{.*[/\\]lib}{}; s{\.a$}{}; "-l$_" } sort glob("$stage/$libdir/libggml*.a");
         @found = qw(-lggml -lggml-base -lggml-cpu) unless @found;
-        # Ensure -lggml comes first so static linker resolves symbols cleanly
+        # Ensure -lggml comes first so static linker resolves symbols
         my @ordered = (grep({ $_ eq '-lggml' } @found), grep({ $_ ne '-lggml' } @found));
         my $extra  = $^O eq 'MSWin32' ? '-lstdc++' : '-lstdc++ -lm -lpthread';
         my $libs   = "-L$prefix/$libdir " . join(' ', @ordered) . " $extra";

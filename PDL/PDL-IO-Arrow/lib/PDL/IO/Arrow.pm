@@ -304,7 +304,7 @@ L<PDL>, L<PDL::IO::Protobuf>, L<Data::Frame>, L<Protobuf>
 =head1 TUTORIAL
 
 This tutorial translates the Apache Arrow C++/Python columnar table and
-Parquet/IPC round-trip quickstart into idiomatic Perl and L<PDL>.
+Parquet/IPC round-trip quickstart into Perl and L<PDL>.
 
 =head2 1. Build a Columnar Table from PDL Ndarrays
 

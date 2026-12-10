@@ -133,7 +133,7 @@ vector-similarity evaluation metrics operating on L<PDL> ndarrays.
 
 =head1 TUTORIAL
 
-This tutorial walks through a complete model-evaluation workflow in idiomatic
+This tutorial walks through a model-evaluation workflow in
 Perl/PDL, covering binary classification metrics, confusion matrices, ROC-AUC,
 regression error metrics, and vector cosine similarity.
 
