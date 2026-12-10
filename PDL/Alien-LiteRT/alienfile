@@ -96,14 +96,24 @@ share {
       require File::Path;
       require File::Find;
       require File::Copy;
-      my $stage = $build->install_prop->{stage};
-      my $lib_dir = File::Spec->catdir($stage, 'lib');
-      my $inc_dir = File::Spec->catdir($stage, 'include');
+      my $dest = $build->install_prop->{stage};
+      if ($build->meta_prop->{destdir} && defined $ENV{DESTDIR} && length $ENV{DESTDIR}) {
+        my $rel_prefix = $build->install_prop->{prefix};
+        $rel_prefix =~ s{\A[A-Za-z]:}{} if $^O eq 'MSWin32';
+        $rel_prefix =~ s{\A[/\\]+}{};
+        $dest = File::Spec->catdir($ENV{DESTDIR}, $rel_prefix);
+      }
+      my $lib_dir = File::Spec->catdir($dest, 'lib');
+      my $inc_dir = File::Spec->catdir($dest, 'include');
       File::Path::make_path($lib_dir, $inc_dir);
+      my $copied_libs = 0;
       File::Find::find(sub {
-        return unless -f $_ && /\.so(?:\.|$)/;
-        File::Copy::copy($File::Find::name, File::Spec->catfile($lib_dir, $_));
+        return unless -f $_ && /\.(?:so(?:\.\d+)*|dylib|dll|lib|a)\z/;
+        File::Copy::copy($File::Find::name, File::Spec->catfile($lib_dir, $_))
+          or die "copy($File::Find::name -> $lib_dir/$_): $!";
+        $copied_libs++;
       }, '_build');
+      die "No LiteRT libraries found in _build to install into $lib_dir\n" unless $copied_libs;
       my $extract = $build->install_prop->{extract};
       for my $sub (qw(tensorflow/lite tensorflow/compiler/mlir/lite)) {
         my $src_root = File::Spec->catdir($extract, $sub);
@@ -132,8 +142,9 @@ share {
   gather sub {
     my ($build) = @_;
     my $prefix = $build->runtime_prop->{prefix};
+    my $rpath  = $^O eq 'MSWin32' ? '' : "-Wl,-rpath,$prefix/lib ";
     $build->runtime_prop->{cflags}  = "-I$prefix/include";
-    $build->runtime_prop->{libs}    = "-L$prefix/lib -Wl,-rpath,$prefix/lib -ltensorflow-lite";
+    $build->runtime_prop->{libs}    = "-L$prefix/lib ${rpath}-ltensorflow-lite";
     $build->runtime_prop->{version} = '2.18.0';
   };
 };

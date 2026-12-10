@@ -12,7 +12,10 @@ sys {
 };
 
 share {
-    requires 'Alien::cmake3' => '0.02';
+    requires 'Alien::cmake3'   => '0.02';
+    requires 'IO::Socket::SSL' => '1.56';
+    requires 'Net::SSLeay'     => '1.49';
+    requires 'URI'             => '0';
 
     start_url 'https://github.com/ggml-org/ggml/archive/refs/tags/v1.1.0.tar.gz';
     plugin Download => ();

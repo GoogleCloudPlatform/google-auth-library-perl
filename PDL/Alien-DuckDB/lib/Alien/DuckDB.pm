@@ -95,6 +95,18 @@ recommended way to use DuckDB via FFI.
 Returns C<AUTO_INCLUDE> (C<< #include <duckdb.h> >>), C<INC>, and C<LIBS> for
 use with L<Inline::C>, L<Inline::CPP>, and L<Inline::Pdlpp>.
 
+=head1 ENVIRONMENT
+
+=over 4
+
+=item C<ALIEN_DUCKDB_VERSION>
+
+Override the DuckDB release version downloaded during a C<share> install
+(default: C<1.5.4>, which publishes C<libduckdb-linux-{amd64,arm64}.zip>,
+C<libduckdb-osx-universal.zip>, and C<libduckdb-windows-{amd64,i386}.zip>).
+
+=back
+
 =head1 SEE ALSO
 
 =over 4
