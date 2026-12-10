@@ -42,8 +42,12 @@ share {
     my $url  = "$nuget/$version/$file";
     my $res  = $http->mirror($url, $file);
     die "$url: $res->{status} $res->{reason}\n" unless $res->{success};
+    my $dl_path = Path::Tiny::path($file)->absolute->stringify;
     $build->install_prop->{my_ort_version} = $version;
-    $build->install_prop->{download}       = Path::Tiny::path($file)->absolute->stringify;
+    $build->install_prop->{download}       = $dl_path;
+    $build->install_prop->{download_detail}->{$dl_path} = {
+      protocol => 'https',
+    };
   };
 
   plugin 'Extract::ArchiveZip' => (format => 'zip');
@@ -79,8 +83,7 @@ share {
     }
   };
 
-  plugin 'Gather::IsolateDynamic';
-  after gather => sub {
+  gather sub {
     my ($build) = @_;
     my $prefix = $build->runtime_prop->{prefix};
     $build->runtime_prop->{version}  = $build->install_prop->{my_ort_version};
@@ -88,4 +91,6 @@ share {
     $build->runtime_prop->{cflags}   = "-I$prefix/include ";
     $build->runtime_prop->{libs}     = "-L$prefix/lib -lonnxruntime ";
   };
+
+  plugin 'Gather::IsolateDynamic';
 };
