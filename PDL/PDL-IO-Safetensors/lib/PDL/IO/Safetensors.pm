@@ -10,7 +10,7 @@ use PDL::Core ();
 use PDL::Lite ();
 use PDL::Types ();
 
-our $VERSION   = '0.015';
+our $VERSION   = '0.016';
 our @EXPORT_OK = qw(rsafetensors wsafetensors safetensors_header);
 
 my %DTYPE_TO_PDL = (

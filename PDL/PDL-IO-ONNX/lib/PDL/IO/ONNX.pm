@@ -7,7 +7,7 @@ use Carp qw(croak);
 use Exporter qw(import);
 use PDL::LiteF;
 
-our $VERSION   = '0.014';
+our $VERSION   = '0.015';
 our @EXPORT_OK = qw(ronnx wonnx);
 
 # Minimal Protobuf wire-format encoder/decoder for ONNX ModelProto / GraphProto / TensorProto

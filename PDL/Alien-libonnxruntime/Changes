@@ -1,5 +1,10 @@
 Revision history for Alien-libonnxruntime
 
+0.015  2026-12-11
+        - Replace directory-grovelling probe with PkgConfig (libonnxruntime) and multi-arch NuGet share fallback with ALIEN_ONNXRUNTIME_VERSION override.
+        - Run gather sub before Gather::IsolateDynamic and set download_detail protocol for Windows compatibility.
+        - Trim filler wording in documentation.
+
 0.014 2026-12-09
     - Rename Alien::ONNXRuntime to Alien::libonnxruntime to avoid PAUSE
       case-insensitive collision with existing Alien::onnxruntime.
