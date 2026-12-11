@@ -7,3 +7,5 @@ README.md
 examples/quickstart.pl
 lib/PDL/ML/RAG.pm
 t/00-load.t
+lib/PDL/ML/RAG/VectorStore.pm
+t/02-vectorstore.t
