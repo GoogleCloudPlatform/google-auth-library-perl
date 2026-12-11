@@ -1,0 +1,8 @@
+Revision history for Perl extension DBD::Spanner.
+
+0.01  2026-12-02
+    - Initial release of DBD::Spanner built on Google::Cloud::Spanner::V1
+      and DBI non-blocking asynchronous execution (DBI 1.656+).
+    - Supports session creation, ExecuteSql / ExecuteStreamingSql,
+      Async => 1, AsyncMultiplex => 1, AsyncWatcher, async_read_ready,
+      async_write_ready, fetch_async_row, and fetch_async_hashref.
