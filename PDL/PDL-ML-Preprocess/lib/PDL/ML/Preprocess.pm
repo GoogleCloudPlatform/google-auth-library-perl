@@ -9,7 +9,7 @@ use PDL::Core ();
 use PDL::Lite ();
 use PDL::Ufunc ();
 
-our $VERSION   = '0.014';
+our $VERSION   = '0.015';
 our @EXPORT_OK = qw(
     train_test_split
     standard_scale
