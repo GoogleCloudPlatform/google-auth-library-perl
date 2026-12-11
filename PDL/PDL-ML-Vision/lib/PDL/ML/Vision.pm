@@ -1,0 +1,82 @@
+package PDL::ML::Vision;
+
+use 5.016;
+use strict;
+use warnings;
+use Carp qw(croak);
+use PDL::ML;
+use PDL::ML::Vision::Transforms;
+
+our $VERSION = '0.001';
+
+my %BACKENDS = (
+    pdl    => 'PDL::ML::Vision::Transforms',
+    opencv => 'PDL::ML::Vision::OpenCV',
+);
+
+sub _try_require {
+    my ($pkg) = @_;
+    (my $file = "$pkg.pm") =~ s{::}{/}g;
+    return 1 if $INC{$file};
+    return eval "require $pkg; 1";
+}
+
+sub register_backend {
+    my ($class, $name, $pkg) = @_;
+    croak 'backend name and package required'
+        unless defined $name && length $name && defined $pkg && length $pkg;
+    $BACKENDS{$name} = $pkg;
+    return 1;
+}
+
+sub backends {
+    my ($class) = @_;
+    my @found;
+    for my $name (sort keys %BACKENDS) {
+        push @found, $name if _try_require($BACKENDS{$name});
+    }
+    return @found;
+}
+
+sub backend {
+    my ($class, $name) = @_;
+    if (defined $name && length $name) {
+        my $pkg = $BACKENDS{$name} // croak "Unknown vision backend '$name'";
+        _try_require($pkg) or croak "Vision backend '$name' ($pkg) is not installed";
+        return $pkg;
+    }
+    return $BACKENDS{opencv} if _try_require($BACKENDS{opencv});
+    return $BACKENDS{pdl};
+}
+
+sub load_model {
+    my ($class, $target, %opts) = @_;
+    croak 'model path or URI is required' unless defined $target && length $target;
+    return PDL::ML->load($target, %opts);
+}
+
+sub transforms {
+    return 'PDL::ML::Vision::Transforms';
+}
+
+1;
+
+__END__
+
+=head1 NAME
+
+PDL::ML::Vision - Vision transforms, pluggable CV backends (OpenCV/PDL), and model loading for PDL::ML
+
+=head1 DESCRIPTION
+
+Provides TorchVision-style tensor transforms in L<PDL::ML::Vision::Transforms>,
+model loading via L<PDL::ML>, and a pluggable backend registry designed so
+optional native computer-vision backends such as C<PDL::ML::Vision::OpenCV>
+(image/video I/O, color-space conversion, bicubic/affine warps, classical CV)
+slot cleanly into the C<PDL::ML::Vision::*> namespace.
+
+=head1 COPYRIGHT AND LICENSE
+
+Copyright (c) 2026 by Google LLC. Same terms as Perl itself.
+
+=cut
