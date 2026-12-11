@@ -16,7 +16,11 @@ sub backend_version { return $VERSION; }
 sub integer_type    { return PDL::longlong(); }
 
 sub available_devices {
-  return has_cuda() ? ('cuda', 'cpu') : ('cpu');
+  my @devs;
+  push @devs, 'cuda' if has_cuda();
+  push @devs, 'mps'  if has_mps();
+  push @devs, 'cpu';
+  return @devs;
 }
 
 sub load {
