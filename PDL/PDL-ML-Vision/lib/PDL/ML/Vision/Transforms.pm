@@ -5,18 +5,18 @@ use strict;
 use warnings;
 use Carp qw(croak);
 use Exporter 'import';
+use Scalar::Util qw(blessed);
 use PDL::LiteF;
+use PDL::Transform;
 
 our $VERSION = '0.001';
 
 our @EXPORT_OK = qw(
     compose
-    to_tensor
-    hwc_to_chw
-    chw_to_hwc
+    to_float_unit
     normalize
     center_crop
-    resize_nearest
+    resize
     imagenet_normalize
     clip_normalize
     siglip_normalize
@@ -33,71 +33,55 @@ sub compose {
     };
 }
 
-# Converts uint8 [0..255] or numeric ndarray to float32 [0.0..1.0]
-sub to_tensor {
+# Converts uint8 [0..255] or numeric (C, W, H) ndarray to float32 [0.0..1.0]
+sub to_float_unit {
     my ($img) = @_;
-    croak 'PDL ndarray required' unless defined $img && ref($img) && $img->isa('PDL');
+    croak 'PDL ndarray required' unless defined $img && blessed($img) && $img->isa('PDL');
     my $f = $img->float;
     return ($img->type == byte || $f->max->sclr > 1.0) ? ($f / 255.0) : $f;
 }
 
-# PDL stores dims in column-major order: (C, W, H) <-> (W, H, C)
-sub hwc_to_chw {
-    my ($img) = @_;
-    croak '3D ndarray (C, W, H) or (W, H, C) required' unless $img->ndims == 3;
-    return $img->mv(2, 0)->sever;
-}
-
-sub chw_to_hwc {
-    my ($img) = @_;
-    croak '3D ndarray required' unless $img->ndims == 3;
-    return $img->mv(0, 2)->sever;
-}
-
-# Expects (W, H, C) or (C, W, H) with channel_dim => 0 (default) or 2
+# Expects (C, W, H) ndarray; mean/std may be arrayref or PDL ndarray
 sub normalize {
     my ($img, %opts) = @_;
-    my $mean = $opts{mean} or croak 'mean arrayref required';
-    my $std  = $opts{std}  or croak 'std arrayref required';
-    my $cdim = exists $opts{channel_dim} ? $opts{channel_dim} : 0;
+    croak '3D (C, W, H) ndarray required' unless defined $img && blessed($img) && $img->isa('PDL') && $img->ndims == 3;
+    my $mean = $opts{mean};
+    my $std  = $opts{std};
+    croak 'mean (arrayref or PDL) required' unless defined $mean;
+    croak 'std (arrayref or PDL) required'  unless defined $std;
+    croak 'mean must be an arrayref or PDL' unless ref($mean) eq 'ARRAY' || (blessed($mean) && $mean->isa('PDL'));
+    croak 'std must be an arrayref or PDL'  unless ref($std) eq 'ARRAY'  || (blessed($std)  && $std->isa('PDL'));
 
-    my $f = $img->float->copy;
-    my $m = float($mean);
-    my $s = float($std);
-    if ($cdim == 0) {
-        return ($f - $m) / $s;
-    }
-    my $moved = $f->mv($cdim, 0);
-    return (($moved - $m) / $s)->mv(0, $cdim)->sever;
+    my $f = $img->float;
+    my $m = PDL->topdl(float, $mean);
+    my $s = PDL->topdl(float, $std);
+    return (($f - $m) / $s)->sever;
 }
 
 sub imagenet_normalize {
-    my ($img, %opts) = @_;
+    my ($img) = @_;
     return normalize(
         $img,
         mean => [ 0.485, 0.456, 0.406 ],
         std  => [ 0.229, 0.224, 0.225 ],
-        %opts,
     );
 }
 
 sub clip_normalize {
-    my ($img, %opts) = @_;
+    my ($img) = @_;
     return normalize(
         $img,
         mean => [ 0.48145466, 0.4578275, 0.40821073 ],
         std  => [ 0.26862954, 0.26130258, 0.27577711 ],
-        %opts,
     );
 }
 
 sub siglip_normalize {
-    my ($img, %opts) = @_;
+    my ($img) = @_;
     return normalize(
         $img,
         mean => [ 0.5, 0.5, 0.5 ],
         std  => [ 0.5, 0.5, 0.5 ],
-        %opts,
     );
 }
 
@@ -114,16 +98,18 @@ sub center_crop {
     return $img->slice(':', [$x0, $x0 + $crop_w - 1], [$y0, $y0 + $crop_h - 1])->sever;
 }
 
-# Nearest-neighbor resize for (C, W, H) ndarray
-sub resize_nearest {
-    my ($img, $new_w, $new_h) = @_;
+# Resize (C, W, H) ndarray using PDL::Transform
+sub resize {
+    my ($img, $new_w, $new_h, %opts) = @_;
     $new_h //= $new_w;
     croak '3D (C, W, H) ndarray required' unless $img->ndims == 3;
     croak 'positive resize dimensions required' unless $new_w > 0 && $new_h > 0;
     my ($c, $w, $h) = $img->dims;
-    my $xs = (sequence(long, $new_w) * $w / $new_w)->long;
-    my $ys = (sequence(long, $new_h) * $h / $new_h)->long;
-    return $img->dice_axis(1, $xs)->dice_axis(2, $ys)->sever;
+    my $method = $opts{method} // 's';
+    my $tx = t_scale([$new_w / $w, $new_h / $h]);
+    my $whc = $img->float->mv(0, 2);
+    my $res = $whc->map($tx, [$new_w, $new_h, $c], { method => $method });
+    return $res->mv(2, 0)->sever;
 }
 
 1;
@@ -132,7 +118,7 @@ __END__
 
 =head1 NAME
 
-PDL::ML::Vision::Transforms - Composable PDL image preprocessing transforms
+PDL::ML::Vision::Transforms - Composable CWH image preprocessing transforms built on PDL::Transform
 
 =head1 COPYRIGHT AND LICENSE
 
