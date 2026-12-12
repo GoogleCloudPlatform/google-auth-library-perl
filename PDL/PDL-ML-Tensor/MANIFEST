@@ -1,0 +1,11 @@
+Changes
+Makefile.PL
+MANIFEST
+MANIFEST.SKIP
+README.md
+lib/PDL/ML/Tensor.pm
+lib/PDL/ML/Tensor/Backend/CPU.pm
+lib/PDL/ML/Tensor/Backend/LibTorch.pm
+t/00-load.t
+t/01-tensor-ops.t
+t/02-autograd-and-backends.t
