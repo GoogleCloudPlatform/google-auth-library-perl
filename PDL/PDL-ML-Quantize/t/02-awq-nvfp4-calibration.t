@@ -7,9 +7,9 @@ use PDL::LiteF;
 
 PDL::srandom(42) if PDL->can('srandom');
 
-use_ok('PDL::ML::Quantize::Calibrator');
-use_ok('PDL::ML::Quantize::AWQ', qw(search_awq_scales quantize_awq_int4 dequantize_awq_int4));
-use_ok('PDL::ML::Quantize::NVFP4', qw(quantize_nvfp4 dequantize_nvfp4));
+use PDL::ML::Quantize::Calibrator;
+use PDL::ML::Quantize::AWQ qw(search_awq_scales quantize_awq_int4 dequantize_awq_int4);
+use PDL::ML::Quantize::NVFP4 qw(quantize_nvfp4 dequantize_nvfp4);
 
 subtest 'Streaming O(1) Calibrator (1D, 2D, 3D, reset, errors)' => sub {
     my $cal = PDL::ML::Quantize::Calibrator->new;
