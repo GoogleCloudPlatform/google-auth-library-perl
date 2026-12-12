@@ -75,6 +75,21 @@ optional native computer-vision backends such as C<PDL::ML::Vision::OpenCV>
 (image/video I/O, color-space conversion, bicubic/affine warps, classical CV)
 slot cleanly into the C<PDL::ML::Vision::*> namespace.
 
+=head1 SYNOPSIS
+
+  use PDL::ML::Vision;
+  use PDL::ML::Vision::Transforms qw(compose resize normalize);
+
+  my $pipe = compose(
+      resize(224, 224),
+      normalize([0.485, 0.456, 0.406], [0.229, 0.224, 0.225]),
+  );
+  my $out = $pipe->($img_cwh);
+
+=head1 STATUS
+
+This module is experimental; its API may change as it aligns with L<PDL::Transform> and L<PDL::OpenCV>.
+
 =head1 COPYRIGHT AND LICENSE
 
 Copyright (c) 2026 by Google LLC. Same terms as Perl itself.
