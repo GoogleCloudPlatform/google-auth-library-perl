@@ -86,6 +86,42 @@ slot cleanly into the C<PDL::ML::Vision::*> namespace.
   );
   my $out = $pipe->($img_cwh);
 
+=head1 METHODS
+
+=head2 backends
+
+  my @available = PDL::ML::Vision->backends;
+
+Returns the sorted list of installed backend names (for example C<'pdl'>, and
+C<'opencv'> when L<PDL::ML::Vision::OpenCV> from L<PDL::OpenCV> is installed).
+
+=head2 backend
+
+  my $pkg = PDL::ML::Vision->backend;           # prefers 'opencv', falls back to 'pdl'
+  my $pdl = PDL::ML::Vision->backend('pdl');    # explicit pure-PDL backend
+
+Returns the package name of the requested vision backend, or auto-selects
+C<opencv> if installed and falls back to C<pdl>. Croaks if an explicitly named
+backend is unknown or not installed.
+
+=head2 register_backend
+
+  PDL::ML::Vision->register_backend(custom => 'My::Vision::Backend');
+
+Registers an additional vision backend package under C<$name>.
+
+=head2 load_model
+
+  my $model = PDL::ML::Vision->load_model('resnet50.onnx', device => 'cuda');
+
+Loads a vision model via L<PDL::ML/load>, forwarding any options.
+
+=head2 transforms
+
+  my $t_pkg = PDL::ML::Vision->transforms;  # 'PDL::ML::Vision::Transforms'
+
+Returns the default transforms package name.
+
 =head1 STATUS
 
 This module is experimental; its API may change as it aligns with L<PDL::Transform> and L<PDL::OpenCV>.
