@@ -18,6 +18,29 @@ __END__
 
 PDL::ML::Agent - Pure-Perl agent runtime (turn loop, tools, context, tracing) for PDL::ML
 
+=head1 SYNOPSIS
+
+  use PDL::ML::Agent;
+
+  my $tools = PDL::ML::Agent::ToolRegistry->new;
+  $tools->register(
+      name        => 'add',
+      description => 'Add two numbers',
+      handler     => sub { my ($args) = @_; $args->{a} + $args->{b} },
+  );
+
+  my $ctx  = PDL::ML::Agent::Context->new(system => 'You are helpful.');
+  my $loop = PDL::ML::Agent::Loop->new(
+      tools   => $tools,
+      context => $ctx,
+      model   => sub { my ($messages) = @_; { content => 'Done.' } },
+  );
+  my $res = $loop->run('Compute 2 + 2');
+
+=head1 STATUS
+
+This module is experimental; its API may change as the PDL::ML ecosystem evolves.
+
 =head1 COPYRIGHT AND LICENSE
 
 Copyright (c) 2026 by Google LLC. Same terms as Perl itself.
