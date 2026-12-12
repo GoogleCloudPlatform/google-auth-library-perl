@@ -409,6 +409,33 @@ with pluggable backends:
 
 =back
 
+=head1 PURPOSE AND LONG-TERM DESIGN
+
+This module exists strictly to bridge two capabilities that core L<PDL> does
+not yet provide natively:
+
+=over 4
+
+=item 1. B<Device residency:> Keeping ndarrays in GPU VRAM (CUDA, MPS, ROCm,
+Vulkan) across a chain of operations without round-tripping to host RAM on
+every step.
+
+=item 2. B<Reverse-mode autograd:> A lightweight compute tape
+(C<requires_grad>, C<backward>, C<grad>) so training and LoRA fine-tuning
+loops (forward -E<gt> loss -E<gt> backward -E<gt> AdamW step) run with the
+same Perl code across CPU and GPU backends.
+
+=back
+
+The CPU backend is intentionally kept wafer-thin over real L<PDL> operations.
+B<This module is designed to fade away and become irrelevant as core L<PDL>
+gains native device-backed ndarrays and/or autograd support.>
+
+=head1 STATUS
+
+This module is experimental; its API (including potential renaming to
+C<PDL::ML::NDArray> and PGS-style external backend drivers) may change.
+
 =head1 COPYRIGHT AND LICENSE
 
 Copyright (c) 2026 by Google LLC. Same terms as Perl itself.
