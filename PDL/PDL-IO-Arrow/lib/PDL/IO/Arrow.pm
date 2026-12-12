@@ -86,26 +86,6 @@ sub pdl2arrow_type {
     return $PDL_TO_ARROW_TYPE{ lc($name) };
 }
 
-sub _apply_masks_and_hdr {
-    my ($cols, $masks, $fmt_name, $source) = @_;
-    return $cols unless ref($cols) eq 'HASH';
-    for my $col (keys %$cols) {
-        my $val = $cols->{$col};
-        if (ref($val) && eval { $val->isa('PDL') }) {
-            if (exists $masks->{$col}) {
-                $val = $val->setbadif($masks->{$col} == 0);
-                $cols->{$col} = $val;
-            }
-            $val->sethdr({
-                name   => $col,
-                format => $fmt_name,
-                meta   => { source => $source },
-            });
-        }
-    }
-    return $cols;
-}
-
 sub _read_format {
     my ($source, $format, %opts) = @_;
     croak 'Source file path is required' unless defined $source;
@@ -137,6 +117,26 @@ sub _write_format {
     return 1;
 }
 
+sub _apply_masks_and_hdr {
+    my ($cols, $masks, $fmt_name, $source) = @_;
+    return $cols unless ref($cols) eq 'HASH';
+    for my $col (keys %$cols) {
+        my $val = $cols->{$col};
+        if (ref($val) && eval { $val->isa('PDL') }) {
+            if (exists $masks->{$col}) {
+                $val = $val->setbadif($masks->{$col} == 0);
+                $cols->{$col} = $val;
+            }
+            $val->sethdr({
+                name   => $col,
+                format => $fmt_name,
+                meta   => { source => $source },
+            });
+        }
+    }
+    return $cols;
+}
+
 sub open_arrow_stream {
     my ($source, %opts) = @_;
     croak 'Source file path is required' unless defined $source;
@@ -160,6 +160,28 @@ sub open_parquet_stream {
         format   => 'parquet',
     }, 'PDL::IO::Arrow::Stream';
 }
+
+
+sub rarrow {
+    my ($source, %opts) = @_;
+    return _read_format($source, FORMAT_ARROW, %opts);
+}
+
+sub warrow {
+    my ($columns, $dest, %opts) = @_;
+    return _write_format($columns, $dest, FORMAT_ARROW, %opts);
+}
+
+sub rparquet {
+    my ($source, %opts) = @_;
+    return _read_format($source, FORMAT_PARQUET, %opts);
+}
+
+sub wparquet {
+    my ($columns, $dest, %opts) = @_;
+    return _write_format($columns, $dest, FORMAT_PARQUET, %opts);
+}
+
 
 package PDL::IO::Arrow::Stream;
 
@@ -201,28 +223,6 @@ sub DESTROY {
 }
 
 sub CLONE_SKIP { 1 }
-
-package PDL::IO::Arrow;
-
-sub rarrow {
-    my ($source, %opts) = @_;
-    return _read_format($source, FORMAT_ARROW, %opts);
-}
-
-sub warrow {
-    my ($columns, $dest, %opts) = @_;
-    return _write_format($columns, $dest, FORMAT_ARROW, %opts);
-}
-
-sub rparquet {
-    my ($source, %opts) = @_;
-    return _read_format($source, FORMAT_PARQUET, %opts);
-}
-
-sub wparquet {
-    my ($columns, $dest, %opts) = @_;
-    return _write_format($columns, $dest, FORMAT_PARQUET, %opts);
-}
 
 1;
 
