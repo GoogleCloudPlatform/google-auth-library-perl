@@ -1,4 +1,4 @@
-package PDL::ML::Tensor::Backend::CPU;
+package PDL::ML::NDArray::Backend::CPU;
 
 use 5.016;
 use strict;
@@ -198,7 +198,7 @@ __END__
 
 =head1 NAME
 
-PDL::ML::Tensor::Backend::CPU - Pure-PDL CPU backend with reverse-mode autograd
+PDL::ML::NDArray::Backend::CPU - Pure-PDL CPU backend with reverse-mode autograd
 
 =head1 COPYRIGHT AND LICENSE
 

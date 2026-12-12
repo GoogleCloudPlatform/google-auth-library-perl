@@ -1,4 +1,4 @@
-package PDL::ML::Tensor;
+package PDL::ML::NDArray;
 
 use 5.016;
 use strict;
@@ -6,7 +6,7 @@ use warnings;
 use Carp qw(croak);
 use Scalar::Util qw(blessed refaddr);
 use PDL::Lite;
-use PDL::ML::Tensor::Backend::CPU;
+use PDL::ML::NDArray::Backend::CPU;
 
 use overload
     '+'  => sub { my ($a, $b, $swap) = @_; $swap ? $_[0]->_binop('add', $b, 1) : $a->add($b) },
@@ -16,7 +16,7 @@ use overload
     'neg'=> sub { $_[0]->neg },
     '""' => sub {
         my ($self) = @_;
-        return sprintf('PDL::ML::Tensor(shape=[%s], dtype=%s, device=%s, backend=%s)',
+        return sprintf('PDL::ML::NDArray(shape=[%s], dtype=%s, device=%s, backend=%s)',
             join(',', $self->shape), $self->dtype, $self->device, $self->backend_name);
     },
     fallback => 1;
@@ -24,10 +24,10 @@ use overload
 our $VERSION = '0.001';
 
 my %BACKENDS = (
-    cpu      => 'PDL::ML::Tensor::Backend::CPU',
-    libtorch => 'PDL::ML::Tensor::Backend::LibTorch',
-    ggml     => 'PDL::ML::Tensor::Backend::GGML',
-    mlx      => 'PDL::ML::Tensor::Backend::MLX',
+    cpu      => 'PDL::ML::NDArray::Backend::CPU',
+    libtorch => 'PDL::ML::NDArray::Backend::LibTorch',
+    ggml     => 'PDL::ML::NDArray::Backend::GGML',
+    mlx      => 'PDL::ML::NDArray::Backend::MLX',
 );
 
 sub _try_require {
@@ -185,7 +185,7 @@ sub zero_grad {
 
 sub _coerce_other {
     my ($self, $other) = @_;
-    if (blessed($other) && $other->isa('PDL::ML::Tensor')) {
+    if (blessed($other) && $other->isa('PDL::ML::NDArray')) {
         croak "Device mismatch: '$self->{_device}' vs '$other->{_device}'"
             if $self->{_device} ne $other->{_device};
         return $other;
@@ -380,30 +380,30 @@ __END__
 
 =head1 NAME
 
-PDL::ML::Tensor - Device-resident tensor with PDL interop, autograd, and pluggable GPU backends
+PDL::ML::NDArray - Device-resident tensor with PDL interop, autograd, and pluggable GPU backends
 
 =head1 SYNOPSIS
 
     use PDL::LiteF;
-    use PDL::ML::Tensor;
+    use PDL::ML::NDArray;
 
-    my $x = PDL::ML::Tensor->from_pdl(float([[1, 2], [3, 4]]), device => 'cpu');
-    my $w = PDL::ML::Tensor->from_pdl(float([[5, 6], [7, 8]]), requires_grad => 1);
+    my $x = PDL::ML::NDArray->from_pdl(float([[1, 2], [3, 4]]), device => 'cpu');
+    my $w = PDL::ML::NDArray->from_pdl(float([[5, 6], [7, 8]]), requires_grad => 1);
     my $loss = $x->matmul($w)->relu->sum;
     $loss->backward;
     my $dw_pdl = $w->grad->to_pdl;
 
 =head1 DESCRIPTION
 
-C<PDL::ML::Tensor> provides a PyTorch/CuPy/MLX-style device tensor that converts
+C<PDL::ML::NDArray> provides a PyTorch/CuPy/MLX-style device tensor that converts
 to and from L<PDL> ndarrays (C<from_pdl>, C<to_pdl>, C<to($device)>, C<data_ptr>)
 with pluggable backends:
 
 =over 4
 
-=item * C<cpu> (L<PDL::ML::Tensor::Backend::CPU>) — pure-PDL backend with reverse-mode autograd, always available.
+=item * C<cpu> (L<PDL::ML::NDArray::Backend::CPU>) — pure-PDL backend with reverse-mode autograd, always available.
 
-=item * C<libtorch> (L<PDL::ML::Tensor::Backend::LibTorch>) — optional C<at::Tensor> backend slot for CUDA, Apple Silicon MPS, and ROCm via L<Alien::LibTorch>.
+=item * C<libtorch> (L<PDL::ML::NDArray::Backend::LibTorch>) — optional C<at::Tensor> backend slot for CUDA, Apple Silicon MPS, and ROCm via L<Alien::LibTorch>.
 
 =item * C<ggml> / C<mlx> — extension slots registerable via C<register_backend>.
 

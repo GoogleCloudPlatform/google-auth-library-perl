@@ -1,4 +1,4 @@
-# PDL::ML::Tensor
+# PDL::ML::NDArray
 
 Device-resident tensor abstraction for `PDL::ML` (a Perl/PDL analog to
 `torch.Tensor` / `cupy.ndarray` / `mlx.core.array`) that converts
