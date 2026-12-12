@@ -1,12 +1,12 @@
 package PDL::ML::Profile;
 
-use 5.016;
+use 5.010;
 use strict;
 use warnings;
 use Carp qw(croak);
 use Exporter 'import';
 
-our $VERSION = '0.001';
+our $VERSION = '0.015';
 
 our @EXPORT_OK = qw(
     profile_linear
@@ -213,7 +213,37 @@ __END__
 
 =head1 NAME
 
-PDL::ML::Profile - Pure-Perl MACs/FLOPs, parameter count, and memory profiler for PDL::ML
+PDL::ML::Profile - Backend-agnostic MACs/FLOPs, parameter count, and memory profiler for PDL::ML
+
+=head1 SYNOPSIS
+
+    use PDL::ML::Profile qw(
+        profile_linear
+        profile_transformer_block
+        format_summary
+    );
+
+    my $lin = profile_linear(
+        batch => 1, seq_len => 256,
+        in_features => 2048, out_features => 2048,
+        bias => 0, dtype => 'FP16',
+    );
+    print format_summary($lin), "\n";
+
+    my $blk = profile_transformer_block(
+        hidden_size => 4096, intermediate_size => 11008,
+        num_heads => 32, kv_heads => 8, seq_len => 512, dtype => 'FP16',
+    );
+    print format_summary($blk), "\n";
+
+=head1 DESCRIPTION
+
+C<PDL::ML::Profile> provides backend-agnostic analytical helpers for estimating
+MACs, FLOPs, parameter counts, and weight memory footprints for common neural
+network layers (Linear, Conv2d, Attention, Transformer blocks) and optional
+model file inspection (Safetensors, GGUF, ONNX).
+
+A command-line interface is installed as C<pdl-ml-profile>.
 
 =head1 COPYRIGHT AND LICENSE
 

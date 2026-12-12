@@ -1,5 +1,3 @@
-#!/usr/bin/env perl
-
 use strict;
 use warnings;
 use Test::More;
@@ -64,6 +62,12 @@ subtest 'Attention, TransformerBlock, and error paths' => sub {
 
     eval { format_summary('not-a-hash') };
     like($@, qr/profile hashref required/, 'format_summary croaks on non-hashref');
+};
+
+subtest 'pdl-ml-profile CLI script' => sub {
+    my $out = `$^X -Ilib bin/pdl-ml-profile linear --in-features 2048 --out-features 2048 --seq-len 256 --nobias --dtype FP32`;
+    is($?, 0, 'pdl-ml-profile linear exits 0');
+    like($out, qr/Linear: 2\.147 GFLOPs/, 'CLI output matches format_summary');
 };
 
 done_testing();
