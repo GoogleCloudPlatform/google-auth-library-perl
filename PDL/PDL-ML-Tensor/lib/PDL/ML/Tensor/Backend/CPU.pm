@@ -3,6 +3,7 @@ package PDL::ML::Tensor::Backend::CPU;
 use 5.016;
 use strict;
 use warnings;
+use constant GELU_SQRT_2_OVER_PI => sqrt(2.0 / 3.14159265358979323846);
 use Carp qw(croak);
 use PDL::Lite;
 
@@ -27,9 +28,7 @@ sub ones_like { PDL->ones($_[1]->type, $_[1]->dims) }
 sub data_ptr {
     my ($class, $h) = @_;
     $h->make_physical;
-    my $ref = $h->get_dataref;
-    return unpack('Q', pack('P', $$ref)) if length(pack('P', $$ref)) == 8;
-    return unpack('L', pack('P', $$ref));
+    return $h->address_data;
 }
 
 # Reduce broadcasted gradient back to target shape
@@ -103,8 +102,7 @@ sub unary {
     }
     if ($op eq 'gelu') {
         my $x = $a->float;
-        my $c = sqrt(2.0 / 3.14159265358979323846);
-        my $u = $c * ($x + 0.044715 * ($x ** 3));
+        my $u = GELU_SQRT_2_OVER_PI * ($x + 0.044715 * ($x ** 3));
         my $t = (exp(2.0 * $u) - 1.0) / (exp(2.0 * $u) + 1.0);
         my $out = (0.5 * $x * (1.0 + $t))->sever;
         return ($out, undef);

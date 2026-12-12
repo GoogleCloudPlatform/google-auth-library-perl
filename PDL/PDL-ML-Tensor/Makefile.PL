@@ -36,6 +36,6 @@ WriteMakefile(
 {
     package MY;
     sub postamble {
-        return PDL::Core::Dev->can('pdldoc_add') ? PDL::Core::Dev::pdldoc_add() : '';
+        return PDL::Core::Dev::pdldoc_add();
     }
 }
