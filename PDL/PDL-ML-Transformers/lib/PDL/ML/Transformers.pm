@@ -59,6 +59,26 @@ __END__
 
 PDL::ML::Transformers - Pure-Perl inference analog to HuggingFace transformers for PDL::ML
 
+=head1 SYNOPSIS
+
+  use PDL::ML::Transformers qw(apply_chat_template pipeline);
+
+  my $prompt = apply_chat_template(
+      [
+          { role => 'system', content => 'You are a concise assistant.' },
+          { role => 'user',   content => 'Explain PDL broadcasting.' },
+      ],
+      style => 'gemma',
+      add_generation_prompt => 1,
+  );
+
+  my $gen = pipeline('text-generation', model => '/path/to/model.gguf');
+  my $out = $gen->($prompt, max_new_tokens => 128);
+
+=head1 STATUS
+
+This module is experimental; its API may change as the PDL::ML ecosystem evolves.
+
 =head1 COPYRIGHT AND LICENSE
 
 Copyright (c) 2026 by Google LLC. Same terms as Perl itself.
