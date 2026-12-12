@@ -54,13 +54,7 @@ sub _default_collate {
     my @keys = sort keys %{ $items->[0] };
     for my $k (@keys) {
         my @vals = map { $_->{$k} } @$items;
-        my $all_pdl = 1;
-        for my $v (@vals) {
-            if (!blessed($v) || !$v->isa('PDL')) {
-                $all_pdl = 0;
-                last;
-            }
-        }
+        my $all_pdl = all { blessed($_) && $_->isa('PDL') } @vals;
 
         if ($all_pdl) {
             my @first_dims = $vals[0]->dims;
@@ -135,6 +129,21 @@ __END__
 =head1 NAME
 
 PDL::ML::DataLoader - Mini-batch iterator with PDL stacking and token-sequence padding
+
+=head1 SYNOPSIS
+
+  use PDL::ML::Dataset;
+  use PDL::ML::DataLoader;
+
+  my $ds     = PDL::ML::Dataset->from_array([ { x => pdl([1, 2]) }, { x => pdl([3, 4]) } ]);
+  my $loader = PDL::ML::DataLoader->new(dataset => $ds, batch_size => 2);
+  while (my $batch = $loader->next_batch) {
+      # $batch->{x} is a stacked PDL ndarray
+  }
+
+=head1 STATUS
+
+This module is experimental; its API may change as the PDL::ML ecosystem evolves.
 
 =head1 DESCRIPTION
 
