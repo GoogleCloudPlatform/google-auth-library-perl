@@ -1,0 +1,11 @@
+Changes
+Makefile.PL
+MANIFEST
+MANIFEST.SKIP
+README.md
+lib/PDL/ML/Dataset.pm
+lib/PDL/ML/DataFrame.pm
+lib/PDL/ML/DataLoader.pm
+t/00-load.t
+t/01-dataframe.t
+t/02-dataset-dataloader.t
