@@ -7,6 +7,24 @@ use Carp qw(croak);
 use JSON::PP qw(decode_json);
 use Scalar::Util qw(blessed);
 
+
+our %LOADERS;
+
+sub register_loader {
+    my ($class, $format, $coderef) = @_;
+    croak 'format name required' unless defined $format && length $format;
+    croak 'loader coderef required' unless ref($coderef) eq 'CODE';
+    $LOADERS{lc $format} = $coderef;
+    return 1;
+}
+
+sub from_format {
+    my ($class, $format, @args) = @_;
+    my $loader = $LOADERS{lc($format // '')}
+        or croak "Unknown dataset format '$format'; registered: " . join(', ', sort keys %LOADERS);
+    return $loader->($class, @args);
+}
+
 our $VERSION = '0.001';
 
 sub _new_from_factory {
@@ -234,6 +252,10 @@ sub to_array {
     }
     return \@out;
 }
+
+__PACKAGE__->register_loader('array',   sub { my ($c, @a) = @_; $c->from_array(@a) });
+__PACKAGE__->register_loader('jsonl',   sub { my ($c, @a) = @_; $c->from_jsonl(@a) });
+__PACKAGE__->register_loader('parquet', sub { my ($c, @a) = @_; $c->from_parquet(@a) });
 
 1;
 

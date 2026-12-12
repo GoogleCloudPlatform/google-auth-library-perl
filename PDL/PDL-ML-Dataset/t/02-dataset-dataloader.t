@@ -7,7 +7,6 @@ use File::Temp qw(tempfile);
 use JSON::PP qw(encode_json);
 use PDL::LiteF;
 use PDL::ML::Dataset;
-use PDL::ML::DataFrame;
 use PDL::ML::DataLoader;
 
 subtest 'Multi-shard JSONL streaming, filter, map, skip, take, shuffle' => sub {

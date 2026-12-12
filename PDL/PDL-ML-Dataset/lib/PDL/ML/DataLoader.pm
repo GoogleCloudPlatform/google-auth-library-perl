@@ -54,7 +54,7 @@ sub _default_collate {
     my @keys = sort keys %{ $items->[0] };
     for my $k (@keys) {
         my @vals = map { $_->{$k} } @$items;
-        my $all_pdl = all { blessed($_) && $_->isa('PDL') } @vals;
+        my $all_pdl = List::Util::all { blessed($_) && $_->isa('PDL') } @vals;
 
         if ($all_pdl) {
             my @first_dims = $vals[0]->dims;
