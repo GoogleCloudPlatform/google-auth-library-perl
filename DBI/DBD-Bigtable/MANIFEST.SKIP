@@ -1,0 +1,10 @@
+^\.git/
+^Makefile$
+^Makefile\.old$
+^MYMETA\.(json|yml)$
+^blib/
+^pm_to_blib$
+^DBD-Bigtable-.*\.tar\.gz$
+^tmp/
+\.swp$
+~$
