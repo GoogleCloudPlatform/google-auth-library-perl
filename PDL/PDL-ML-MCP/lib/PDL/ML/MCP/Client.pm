@@ -95,3 +95,25 @@ sub DESTROY {
 }
 
 1;
+
+__END__
+
+=head1 NAME
+
+PDL::ML::MCP::Client - Pure-Perl Model Context Protocol (MCP) stdio client for PDL::ML
+
+=head1 SYNOPSIS
+
+    use PDL::ML::MCP::Client;
+
+    my $client = PDL::ML::MCP::Client->new(command => ['perl', 'mcp-server.pl']);
+    $client->initialize;
+    my $tools  = $client->list_tools;
+    my $result = $client->call_tool('add', { a => 2, b => 3 });
+    $client->close;
+
+=head1 COPYRIGHT AND LICENSE
+
+Copyright (c) 2026 by Google LLC. Same terms as Perl itself.
+
+=cut
