@@ -298,8 +298,13 @@ sub stream {
             unless exists $args{request};
     }
 
-    # Create the stream (existing logic)
-    my $stream = $self->channel->create_stream(%args);
+    # Create the stream; omit request for streaming modes because stream()
+    # handles sending ARRAY/CODE/single requests below (avoids crashing on
+    # unblessed ARRAY/CODE refs and avoids double-sending for server_stream).
+    my %create_args = %args;
+    delete $create_args{request}
+        if $type eq 'client_stream' || $type eq 'bidi' || $type eq 'server_stream';
+    my $stream = $self->channel->create_stream(%create_args);
 
     # Send initial/batch requests for streaming modes
     if ($type eq 'client_stream' || $type eq 'bidi') {

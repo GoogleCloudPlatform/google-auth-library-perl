@@ -257,18 +257,16 @@ sub _read_streaming_request {
             return (8, 'Received message larger than max (' . length($buf) . ' vs. ' . $max_len . ')', undef);
         }
         
-        # Unpack frames - for streaming, we may have multiple frames
-        my @frames = Google::gRPC::Framing::unpack_frame(\$buf);
-        
-        # Create a StreamContext for the handler
+        # Create a StreamContext for the handler and feed incoming request bytes
         my $ctx = Google::gRPC::Server::StreamContext->new(
-            session    => $session,
-            stream_id  => $stream_id,
+            session        => $session,
+            stream_id      => $stream_id,
             max_queue_size => 100,
         );
-        
-        # TODO: Implement actual streaming message reading
-        # For now, return success with context
+        if (length($buf) > 0) {
+            eval { $ctx->enqueue_bytes($buf); 1 }
+                or return (13, 'Failed to unpack streaming request: ' . $@, undef);
+        }
         return (0, '', $ctx);
     }
     
@@ -331,11 +329,18 @@ sub new_session {
                     my ($resp_code, $resp_message, $resp_bytes) = $self->handle_streaming(
                         $path, $ctx, $spec, $meta);
                     
-                    # Send response (for client_stream) or start streaming response (for bidi)
+                    # Send response (for client_stream) or finalize trailers (for bidi)
                     if ($streaming_type eq 'client_stream') {
                         $weak_session->send_unary_response($stream_id, $resp_code, $resp_message, $resp_bytes);
                     }
-                    # For bidi, response is sent via $ctx->send_message() in the handler
+                    elsif (!$ctx->is_closed) {
+                        if ($resp_code != 0) {
+                            $ctx->abort($resp_code, $resp_message);
+                        }
+                        else {
+                            $ctx->finish();
+                        }
+                    }
                 }
                 else {
                     $weak_session->send_unary_response($stream_id, $code, $message, undef);
