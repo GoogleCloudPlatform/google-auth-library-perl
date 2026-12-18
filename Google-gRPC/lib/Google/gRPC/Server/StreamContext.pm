@@ -155,13 +155,16 @@ sub _ensure_headers_sent {
     return if $self->_headers_sent;
 
     my $con = $self->session->{con};
-    if ($con && $con->can('response')) {
-        $con->response(
-            ':status' => 200,
-            stream_id => $self->stream_id,
-            headers   => [ 'content-type' => 'application/grpc' ],
-        );
-    }
+    croak 'No HTTP/2 connection available on session' unless $con;
+    $con->send_headers(
+        $self->stream_id,
+        [
+            ':status'      => '200',
+            'content-type' => 'application/grpc',
+            'trailer'      => 'grpc-status, grpc-message',
+        ],
+        0,
+    );
     $self->_headers_sent(1);
 }
 
@@ -213,15 +216,29 @@ sub abort {
 # Send trailers
 sub _send_trailers {
     my ($self, $status_code, $message) = @_;
-    
-    my @status = ('grpc-status' => $status_code);
+
+    my @status = ('grpc-status' => "$status_code");
     if (defined $message && length $message) {
         push @status, 'grpc-message' => Google::gRPC::Server::_percent_encode($message);
     }
-    
-    my $con = $self->session->{con};
-    $con->send_headers($self->stream_id, \@status, 1);
-    
+
+    my $session = $self->session;
+    my $con     = $session->{con};
+
+    if (!$self->_headers_sent) {
+        unshift @status, ':status' => '200', 'content-type' => 'application/grpc';
+        $con->send_headers($self->stream_id, \@status, 1);
+        $self->_headers_sent(1);
+        return 1;
+    }
+
+    if (Scalar::Util::blessed($session) && $session->can('_flush_trailers')) {
+        $session->{_grpc_trailers}{ $self->stream_id } = \@status;
+        $session->_flush_trailers;
+    } else {
+        $con->send_headers($self->stream_id, \@status, 1);
+    }
+
     return 1;
 }
 
