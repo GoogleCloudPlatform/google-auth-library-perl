@@ -284,8 +284,8 @@ sub fetch_access_token {
         my $code       = 0;
         my $error_body = '';
         if (ref($details) eq 'HASH') {
-          $code       = $details->{code} // 0;
-          $error_body = $details->{body} // '';
+          $code       = $details->{code} // $details->{status}  // 0;
+          $error_body = $details->{body} // $details->{content} // '';
         } elsif (eval { $details->can('code') }) {
           $code       = $details->code // 0;
           $error_body = $details->decoded_content // $details->content // '';
@@ -335,8 +335,8 @@ sub fetch_access_token {
           my $code       = 0;
           my $error_body = '';
           if (ref($details) eq 'HASH') {
-            $code       = $details->{code} // 0;
-            $error_body = $details->{body} // '';
+            $code       = $details->{code} // $details->{status}  // 0;
+            $error_body = $details->{body} // $details->{content} // '';
           } elsif (eval { $details->can('code') }) {
             $code       = $details->code // 0;
             $error_body = $details->decoded_content // $details->content // '';
