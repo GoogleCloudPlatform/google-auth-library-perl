@@ -54,104 +54,131 @@ has '_data_callback_added' => (
     default => sub { 0 },
 );
 
+has '_recv_buf' => (
+    is      => 'rw',
+    default => sub { '' },
+);
+
+has '_frame_queue' => (
+    is      => 'rw',
+    default => sub { [] },
+);
+
+has '_headers_sent' => (
+    is      => 'rw',
+    default => sub { 0 },
+);
+
+sub is_closed { $_[0]->_closed }
+
+sub enqueue_bytes {
+    my ($self, $chunk) = @_;
+    return unless defined $chunk && length($chunk) > 0;
+
+    my $buf = $self->_recv_buf . $chunk;
+    if (length($buf) + $self->_recv_queue_size >= $self->max_queue_size * 1024) {
+        croak 'Queue full (max_queue_size=' . $self->max_queue_size . ' KB): receiver is too slow';
+    }
+
+    my @frames;
+    eval {
+        @frames = Google::gRPC::Framing::unpack_frame(\$buf);
+    };
+    if ($@) {
+        croak "Failed to unpack gRPC frame: $@";
+    }
+
+    for my $frame (@frames) {
+        if ($frame->{compressed}) {
+            croak 'Compressed messages not supported';
+        }
+        push @{ $self->_frame_queue }, $frame->{payload};
+    }
+
+    $self->_recv_buf($buf);
+    return scalar(@frames);
+}
+
 # Set up the data callback for streaming
 sub _setup_data_callback {
     my ($self) = @_;
     return if $self->_data_callback_added;
-    
+
     my $session = $self->session;
     my $stream_id = $self->stream_id;
-    
-    # Get the original on_data callback if any
+
+    # Preserve any existing on_data callback for other streams
     my $original_on_data = $session->{con}{on_data};
-    
-    # Set up our data callback that unpacks gRPC frames
+
     $session->{con}{on_data} = sub {
         my ($sid, $chunk) = @_;
-        
-        # Only process our stream
-        return 1 if $sid != $stream_id;
-        
-        # Store chunk in queue for recv_message to read
-        push @{$self->_recv_queue}, $chunk;
-        $self->_recv_queue_size($self->_recv_queue_size + length($chunk));
-        
-        # Check backpressure
-        if ($self->_recv_queue_size >= $self->max_queue_size * 1024) {
-            croak "Queue full (max_queue_size=$self->max_queue_size KB): receiver is too slow";
+
+        if ($sid != $stream_id) {
+            return $original_on_data ? $original_on_data->($sid, $chunk) : 1;
         }
-        
-        # Return 1 to continue processing
-        1;
+
+        $self->enqueue_bytes($chunk);
+        return 1;
     };
-    
+
     $self->_data_callback_added(1);
 }
 
 # Read next gRPC-framed message from client stream
 sub recv_message {
     my ($self) = @_;
-    
-    croak "Stream already closed" if $self->_closed;
-    croak "Deadline exceeded" if time() > $self->_deadline;
-    
-    # Set up data callback if not already done
+
+    croak 'Stream already closed' if $self->_closed;
+    croak 'Deadline exceeded' if time() > $self->_deadline;
+
     $self->_setup_data_callback;
-    
-    # Check queue size for backpressure
+
     if ($self->_recv_queue_size >= $self->max_queue_size * 1024) {
-        croak "Queue full (max_queue_size=$self->max_queue_size KB): receiver is too slow";
+        croak 'Queue full (max_queue_size=' . $self->max_queue_size . ' KB): receiver is too slow';
     }
-    
-    # Process any pending data chunks
-    while (scalar @{$self->_recv_queue} > 0) {
-        my $chunk = shift @{$self->_recv_queue};
+
+    while (scalar @{ $self->_recv_queue } > 0) {
+        my $chunk = shift @{ $self->_recv_queue };
         $self->_recv_queue_size($self->_recv_queue_size - length($chunk));
-        
-        # Unpack gRPC frames from the chunk
-        my @frames;
-        my $buf = $chunk;
-        eval {
-            @frames = Google::gRPC::Framing::unpack_frame(\$buf);
-        };
-        if ($@) {
-            croak "Failed to unpack gRPC frame: $@";
-        }
-        
-        # Return the first complete message
-        if (@frames) {
-            my $frame = $frames[0];
-            if ($frame->{compressed}) {
-                croak "Compressed messages not supported";
-            }
-            return $frame->{payload};
-        }
-        
-        # If we have leftover data, put it back
-        if (length($buf) > 0) {
-            unshift @{$self->_recv_queue}, $buf;
-            $self->_recv_queue_size($self->_recv_queue_size + length($buf));
-        }
+        $self->enqueue_bytes($chunk);
     }
-    
-    # No complete message available yet
+
+    if (scalar @{ $self->_frame_queue } > 0) {
+        return shift @{ $self->_frame_queue };
+    }
+
     return undef;
+}
+
+sub _ensure_headers_sent {
+    my ($self) = @_;
+    return if $self->_headers_sent;
+
+    my $con = $self->session->{con};
+    if ($con && $con->can('response')) {
+        $con->response(
+            ':status' => 200,
+            stream_id => $self->stream_id,
+            headers   => [ 'content-type' => 'application/grpc' ],
+        );
+    }
+    $self->_headers_sent(1);
 }
 
 # Send gRPC-framed message to client
 sub send_message {
     my ($self, $msg) = @_;
-    
-    croak "Stream already closed" if $self->_closed;
-    croak "Deadline exceeded" if time() > $self->_deadline;
-    
-    # Pack message with gRPC framing
+
+    croak 'Stream already closed' if $self->_closed;
+    croak 'Deadline exceeded' if time() > $self->_deadline;
+
+    $self->_ensure_headers_sent;
+
     my $framed = Google::gRPC::Framing::pack_frame($msg);
-    
-    # Send DATA frame
+
     my $con = $self->session->{con};
     $con->send_data($self->stream_id, $framed, 0);
-    
+
     return 1;
 }
 
