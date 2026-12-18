@@ -1,0 +1,12 @@
+FROM ubuntu:24.04
+ENV DEBIAN_FRONTEND=noninteractive
+RUN apt-get update && apt-get install -y perl cpanminus make pdl \
+ && rm -rf /var/lib/apt/lists/*
+WORKDIR /src/PDL-ML-Dataset
+COPY PDL/PDL-ML-Dataset/ .
+RUN cpanm --installdeps . \
+ && perl Makefile.PL \
+ && make \
+ && make test \
+ && make install
+RUN perl -MPDL::LiteF -MPDL::ML::Dataset -MPDL::ML::DataLoader -e 'my $ds = PDL::ML::Dataset->from_format("array", [{x=>pdl([1,2])}]); die unless $ds'
