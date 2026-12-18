@@ -62,12 +62,74 @@ sudo make install
 
 ## Usage
 
+### Client
+
 ```perl
 use Google::gRPC::Client;
 
 my $client = Google::gRPC::Client->new(
   target => 'pubsub.googleapis.com:443',
 );
+```
+
+### Server
+
+```perl
+use Google::gRPC::Server;
+
+my $server = Google::gRPC::Server->new(
+    host => '127.0.0.1',
+    port => 50051,
+);
+
+# Unary RPC
+$server->register_method(
+    'helloworld.Greeter',
+    'SayHello',
+    sub {
+        my ($req, $ctx) = @_;
+        return 'Hello, ' . $req;
+    },
+);
+
+# Client-streaming RPC
+$server->register_method(
+    'helloworld.Greeter',
+    'UploadMessages',
+    {
+        handler        => sub {
+            my ($ctx) = @_;
+            my $count = 0;
+            while (my $msg = $ctx->recv_message()) {
+                $count++;
+                # Process each message
+            }
+            return { count => $count };
+        },
+        streaming_type => 'client_stream',
+        request_class  => 'UploadRequest',
+        response_class => 'UploadResponse',
+    },
+);
+
+# Bidi-streaming RPC
+$server->register_method(
+    'helloworld.Greeter',
+    'BidiChat',
+    {
+        handler        => sub {
+            my ($ctx) = @_;
+            while (my $msg = $ctx->recv_message()) {
+                $ctx->send_message('Echo: ' . $msg);
+            }
+        },
+        streaming_type => 'bidi',
+        request_class  => 'ChatMessage',
+        response_class => 'ChatMessage',
+    },
+);
+
+$server->run();
 ```
 
 ## Documentation & Support

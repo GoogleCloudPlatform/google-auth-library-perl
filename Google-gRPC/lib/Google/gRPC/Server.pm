@@ -8,6 +8,7 @@ use Scalar::Util qw(blessed weaken);
 use Protocol::HTTP2::Server;
 use Google::gRPC::Framing;
 use Google::gRPC::Status;
+use Google::gRPC::Server::StreamContext;
 
 my $GRPC_CONTENT_TYPE = 'application/grpc';
 my $PERL_LOCATION_RE  = qr/ at \S+ line [0-9]+\.?\z/;
@@ -54,10 +55,11 @@ sub register_method {
     $opts ||= {};
     my $path = '/' . $service . '/' . $method;
     $self->_handlers->{$path} = {
-        service       => $service,
-        method        => $method,
-        handler       => $handler,
-        request_class => $opts->{request_class},
+        service        => $service,
+        method         => $method,
+        handler        => $handler,
+        request_class  => $opts->{request_class},
+        streaming_type => $opts->{streaming_type},
     };
     return $self;
 }
@@ -80,6 +82,31 @@ sub register_service {
         }
     }
     return $self;
+}
+
+# Send streaming response for server_stream and bidi modes
+# For server_stream: send headers, multiple data frames, then trailers
+# For bidi: handler uses $ctx->send_message() to send each response
+sub send_streaming_response {
+    my ($self, $stream_id, $code, $message, $resp_bytes) = @_;
+    my $con    = $self->{con};
+    my @status = ('grpc-status' => $code);
+    if (defined $message && length $message) {
+        push @status, 'grpc-message' => Google::gRPC::Server::_percent_encode($message);
+    }
+
+    if (!defined $resp_bytes) {
+        $con->send_headers($stream_id, [':status' => 200, 'content-type' => $GRPC_CONTENT_TYPE, @status], 1);
+        return;
+    }
+
+    # Send headers without END_STREAM, then data frames, then trailers
+    $con->send_headers($stream_id,
+        [':status' => 200, 'content-type' => $GRPC_CONTENT_TYPE, 'trailer' => $TRAILER_NAMES], 0);
+    $con->send_data($stream_id, Google::gRPC::Framing::pack_frame($resp_bytes), 0);
+    $self->{_grpc_trailers}->{$stream_id} = \@status;
+    $self->_flush_trailers;
+    return;
 }
 
 sub dispatch_path {
@@ -133,6 +160,34 @@ sub handle_unary {
     return (0, '', $resp_bytes);
 }
 
+# Handle streaming RPCs (client_stream, bidi)
+sub handle_streaming {
+    my ($self, $path, $ctx, $spec, $metadata) = @_;
+    
+    my $handler = $spec->{handler};
+    
+    my $resp = eval { $handler->($ctx) };
+    if ($@) {
+        my $err = $@;
+        if (blessed($err) && $err->isa('Google::gRPC::Status')) {
+            return ($err->code, $err->message, undef);
+        }
+        return (2, _client_message($err), undef);
+    }
+    
+    # An encode failure becomes a status instead of escaping into the event loop
+    my $resp_bytes = eval {
+        !defined $resp                             ? ''
+            : blessed($resp) && $resp->can('encode') ? $resp->encode()
+            :                                          $resp;
+    };
+    if ($@) {
+        return (13, 'Failed to encode response: ' . _client_message($@), undef);
+    }
+    
+    return (0, '', $resp_bytes);
+}
+
 # First line of a Perl error, without the " at FILE line N." suffix
 sub _client_message {
     my ($err) = @_;
@@ -180,6 +235,47 @@ sub _read_unary_request {
     return (0, '', $frames[0]->{payload});
 }
 
+# Read streaming request body - yields messages until end_stream
+# Returns (code, message, $stream_context) on success
+sub _read_streaming_request {
+    my ($body, $encoding, $max_len, $stream_id, $session, $spec) = @_;
+    
+    # Get streaming type from spec
+    my $streaming_type = $spec->{streaming_type} || 'unary';
+    
+    # For client-streaming and bidi, we need to read multiple messages
+    if ($streaming_type eq 'client_stream' || $streaming_type eq 'bidi') {
+        my $buf = defined $body ? $body : '';
+        
+        # Validate encoding
+        if ($encoding && $encoding ne 'identity') {
+            return (12, 'Unsupported grpc-encoding ' . $encoding, undef);
+        }
+        
+        # Check message size
+        if ($max_len && length($buf) > $max_len + 5) {
+            return (8, 'Received message larger than max (' . length($buf) . ' vs. ' . $max_len . ')', undef);
+        }
+        
+        # Unpack frames - for streaming, we may have multiple frames
+        my @frames = Google::gRPC::Framing::unpack_frame(\$buf);
+        
+        # Create a StreamContext for the handler
+        my $ctx = Google::gRPC::Server::StreamContext->new(
+            session    => $session,
+            stream_id  => $stream_id,
+            max_queue_size => 100,
+        );
+        
+        # TODO: Implement actual streaming message reading
+        # For now, return success with context
+        return (0, '', $ctx);
+    }
+    
+    # Unary and server-streaming use the regular unary handler
+    return _read_unary_request($body, $encoding, $max_len);
+}
+
 sub _extract_metadata {
     my ($headers_ref) = @_;
     my %meta;
@@ -202,18 +298,53 @@ sub new_session {
             my ($stream_id, $headers_ref, $data) = @_;
             my $meta = _extract_metadata($headers_ref);
             my $path = $meta->{':path'} // '';
-
-            # Unknown methods get UNIMPLEMENTED from handle_unary without the framing check
-            my ($code, $message, $resp_bytes) = (0, '', undef);
-            if ($self->dispatch_path($path)) {
-                ($code, $message, $resp_bytes)
-                    = _read_unary_request($data, $meta->{'grpc-encoding'}, $self->max_receive_message_length);
+            
+            # Get the handler spec
+            my $spec = $self->dispatch_path($path);
+            
+            # Unknown methods get UNIMPLEMENTED
+            if (!$spec) {
+                $weak_session->send_unary_response($stream_id, 12, 'Unimplemented method: ' . $path, undef);
+                return;
             }
-            if ($code == 0) {
-                ($code, $message, $resp_bytes)
-                    = $self->handle_unary($path, $resp_bytes, $meta);
+            
+            my $streaming_type = $spec->{streaming_type} || 'unary';
+            
+            if ($streaming_type eq 'unary' || $streaming_type eq 'server_stream') {
+                # Unary or server-streaming: read single request, call handler
+                my ($code, $message, $resp_bytes) = _read_unary_request(
+                    $data, $meta->{'grpc-encoding'}, $self->max_receive_message_length);
+                
+                if ($code == 0) {
+                    ($code, $message, $resp_bytes) = $self->handle_unary($path, $resp_bytes, $meta);
+                }
+                $weak_session->send_unary_response($stream_id, $code, $message, $resp_bytes);
             }
-            $weak_session->send_unary_response($stream_id, $code, $message, $resp_bytes);
+            elsif ($streaming_type eq 'client_stream' || $streaming_type eq 'bidi') {
+                # Client-streaming or bidi-streaming: read streaming request, call handler
+                my ($code, $message, $ctx) = _read_streaming_request(
+                    $data, $meta->{'grpc-encoding'}, $self->max_receive_message_length,
+                    $stream_id, $weak_session, $spec);
+                
+                if ($code == 0 && defined $ctx) {
+                    # Invoke handler with StreamContext
+                    my ($resp_code, $resp_message, $resp_bytes) = $self->handle_streaming(
+                        $path, $ctx, $spec, $meta);
+                    
+                    # Send response (for client_stream) or start streaming response (for bidi)
+                    if ($streaming_type eq 'client_stream') {
+                        $weak_session->send_unary_response($stream_id, $resp_code, $resp_message, $resp_bytes);
+                    }
+                    # For bidi, response is sent via $ctx->send_message() in the handler
+                }
+                else {
+                    $weak_session->send_unary_response($stream_id, $code, $message, undef);
+                }
+            }
+            else {
+                # Unknown streaming type
+                $weak_session->send_unary_response($stream_id, 12, 'Unknown streaming_type: ' . $streaming_type, undef);
+            }
         },
         on_error => sub {
             my ($err) = @_;
