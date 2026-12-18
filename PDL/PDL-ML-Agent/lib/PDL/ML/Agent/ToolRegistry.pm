@@ -5,6 +5,7 @@ use strict;
 use warnings;
 use Carp qw(croak);
 use Cwd qw(abs_path getcwd);
+use Fcntl qw(O_WRONLY O_CREAT O_TRUNC);
 use File::Basename qw(dirname basename);
 use File::Spec;
 
@@ -84,16 +85,29 @@ sub _confine_path {
     my $cand = File::Spec->file_name_is_absolute($raw_path)
         ? $raw_path
         : File::Spec->catfile($abs_root, $raw_path);
+    my $base = basename($cand);
+    croak "Path '$raw_path' has disallowed trailing component '$base'"
+        if $base eq '.' || $base eq '..';
+
+    my $prefix = $abs_root eq '/' ? '/' : "$abs_root/";
     my $resolved;
     if ($must_exist) {
+        croak "Symlink path '$raw_path' is not allowed" if -l $cand;
         $resolved = abs_path($cand);
         croak "Path not found: $raw_path" unless defined $resolved;
+    } elsif (-e $cand || -l $cand) {
+        croak "Symlink path '$raw_path' is not allowed" if -l $cand;
+        $resolved = abs_path($cand);
+        croak "Cannot resolve path: $raw_path" unless defined $resolved;
     } else {
         my $parent = abs_path(dirname($cand));
         croak "Parent directory not found for: $raw_path" unless defined $parent;
-        $resolved = File::Spec->catfile($parent, basename($cand));
+        if ($parent ne $abs_root && index($parent, $prefix) != 0) {
+            croak "Path '$raw_path' escapes root directory '$abs_root'";
+        }
+        $resolved = File::Spec->catfile($parent, $base);
+        croak "Symlink path '$raw_path' is not allowed" if -l $resolved;
     }
-    my $prefix = $abs_root eq '/' ? '/' : "$abs_root/";
     if ($resolved ne $abs_root && index($resolved, $prefix) != 0) {
         croak "Path '$raw_path' escapes root directory '$abs_root'";
     }
@@ -137,7 +151,10 @@ sub register_core_tools {
         execute      => sub {
             my ($args) = @_;
             my $path = _confine_path($root, $args->{path}, 0);
-            open my $fh, '>:raw', $path or croak "Cannot write $path: $!";
+            my $nofollow = eval { Fcntl::O_NOFOLLOW() } // 0;
+            sysopen(my $fh, $path, O_WRONLY | O_CREAT | O_TRUNC | $nofollow)
+                or croak "Cannot write $path: $!";
+            binmode($fh, ':raw');
             print {$fh} ($args->{content} // '');
             close $fh;
             return 'ok';

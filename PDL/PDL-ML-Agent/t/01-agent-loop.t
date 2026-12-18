@@ -46,6 +46,31 @@ subtest 'ToolRegistry schemas, approval hook, truncation, and core tools' => sub
     my $fail_closed = $no_hook->execute('write_file', { path => $file, content => 'x' });
     ok(!$fail_closed->{ok} && $fail_closed->{error} =~ /no approval_hook/, 'mutating tool fails closed without approval_hook');
 
+    # Regression tests: trailing .., existing symlink, and dangling symlink
+    my $allow_all = PDL::ML::Agent::ToolRegistry->new(approval_hook => sub { 1 });
+    $allow_all->register_core_tools(root => $dir);
+
+    my $dotdot = $allow_all->execute('write_file', { path => "$dir/..", content => 'x' });
+    ok(!$dotdot->{ok} && $dotdot->{error} =~ /disallowed trailing/, 'write_file rejects trailing ..');
+
+    my $outside_dir = tempdir(CLEANUP => 1);
+    my $outside_file = File::Spec->catfile($outside_dir, 'target.txt');
+    open my $ofh, '>:raw', $outside_file or die $!;
+    print {$ofh} 'orig';
+    close $ofh;
+
+    my $existing_link = File::Spec->catfile($dir, 'existing_link.txt');
+    symlink($outside_file, $existing_link) or die "symlink failed: $!";
+    my $sym_exist = $allow_all->execute('write_file', { path => $existing_link, content => 'pwn' });
+    ok(!$sym_exist->{ok} && $sym_exist->{error} =~ /Symlink/, 'write_file rejects existing symlink');
+
+    my $dangling_target = File::Spec->catfile($outside_dir, 'dangling_target.txt');
+    my $dangling_link   = File::Spec->catfile($dir, 'dangling_link.txt');
+    symlink($dangling_target, $dangling_link) or die "symlink failed: $!";
+    my $sym_dang = $allow_all->execute('write_file', { path => $dangling_link, content => 'pwn' });
+    ok(!$sym_dang->{ok} && $sym_dang->{error} =~ /Symlink/, 'write_file rejects dangling symlink');
+    ok(!-e $dangling_target, 'dangling symlink target was not created');
+
     my $unk = $tools->execute('no_such_tool', {});
     ok(!$unk->{ok}, 'unknown tool returns ok => 0');
     like($unk->{error}, qr/Unknown tool/, 'unknown tool error message');

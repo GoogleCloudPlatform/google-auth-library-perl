@@ -139,4 +139,59 @@ subtest 'abort' => sub {
     ok($ctx->_closed, 'closed after abort');
 };
 
+subtest 'HTTP/2 initial headers before DATA and Trailers-Only framing' => sub {
+    my @events;
+    my $mock_con = bless {}, 'MockH2Con';
+    {
+        no warnings 'redefine';
+        *MockH2Con::send_headers = sub {
+            my ($self, $sid, $hdrs, $end) = @_;
+            push @events, [ 'headers', $sid, [ @$hdrs ], $end ];
+        };
+        *MockH2Con::send_data = sub {
+            my ($self, $sid, $data, $end) = @_;
+            push @events, [ 'data', $sid, $data, $end ];
+        };
+    }
+
+    # Case 1: send_message emits initial :status 200 headers before first DATA
+    my $ctx1 = Google::gRPC::Server::StreamContext->new(
+        session        => { con => $mock_con },
+        stream_id      => 3,
+        max_queue_size => 100,
+    );
+    $ctx1->send_message('hello');
+    $ctx1->send_message('world');
+    $ctx1->finish();
+
+    is(scalar(@events), 4, 'initial headers + 2 DATA frames + trailers');
+    is($events[0][0], 'headers', 'first frame is HEADERS');
+    is($events[0][3], 0, 'initial HEADERS has end_stream=0');
+    my %h0 = @{ $events[0][2] };
+    is($h0{':status'},      '200',              'initial :status is 200');
+    is($h0{'content-type'}, 'application/grpc', 'initial content-type is application/grpc');
+    is($events[1][0], 'data', 'second frame is DATA');
+    is($events[2][0], 'data', 'third frame is DATA');
+    is($events[3][0], 'headers', 'fourth frame is trailing HEADERS');
+    is($events[3][3], 1, 'trailing HEADERS has end_stream=1');
+
+    # Case 2: Trailers-Only response includes :status and content-type
+    @events = ();
+    my $ctx2 = Google::gRPC::Server::StreamContext->new(
+        session        => { con => $mock_con },
+        stream_id      => 5,
+        max_queue_size => 100,
+    );
+    $ctx2->finish();
+
+    is(scalar(@events), 1, 'Trailers-Only emits single HEADERS frame');
+    is($events[0][0], 'headers', 'Trailers-Only frame is HEADERS');
+    is($events[0][3], 1, 'Trailers-Only has end_stream=1');
+    my %h1 = @{ $events[0][2] };
+    is($h1{':status'},      '200',              'Trailers-Only :status is 200');
+    is($h1{'content-type'}, 'application/grpc', 'Trailers-Only content-type is application/grpc');
+    is($h1{'grpc-status'},  '0',                'Trailers-Only grpc-status is 0');
+    is($h1{'grpc-message'}, 'OK',               'Trailers-Only grpc-message is OK');
+};
+
 done_testing();
