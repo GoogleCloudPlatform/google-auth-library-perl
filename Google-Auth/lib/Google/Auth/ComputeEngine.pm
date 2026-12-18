@@ -43,6 +43,25 @@ has scope => (
 
 our $_on_gce;
 
+sub _build_transport {
+  my ($self) = @_;
+  if ($self->ua) {
+    require Google::Cloud::Transport::Adapter::LWP;
+    return Google::Cloud::Transport::Adapter::LWP->new(ua => $self->ua);
+  }
+  require HTTP::Tiny;
+  require Google::Cloud::Transport::Adapter::HTTPTiny;
+  return Google::Cloud::Transport::Adapter::HTTPTiny->new(
+    user_agent => HTTP::Tiny->new(
+      proxy       => undef,
+      http_proxy  => undef,
+      https_proxy => undef,
+      all_proxy   => undef,
+      timeout     => 30,
+    ),
+  );
+}
+
 sub _build_project_id {
   my ($self) = @_;
 
@@ -87,8 +106,17 @@ sub on_gce {
 
   my $transport = $options{transport};
   if (!$transport) {
+    require HTTP::Tiny;
     require Google::Cloud::Transport::Adapter::HTTPTiny;
-    $transport = Google::Cloud::Transport::Adapter::HTTPTiny->new();
+    $transport = Google::Cloud::Transport::Adapter::HTTPTiny->new(
+      user_agent => HTTP::Tiny->new(
+        proxy       => undef,
+        http_proxy  => undef,
+        https_proxy => undef,
+        all_proxy   => undef,
+        timeout     => 1,
+      ),
+    );
   }
 
   my $host   = 'metadata.google.internal';
@@ -146,8 +174,8 @@ sub fetch_access_token {
         my $code       = 0;
         my $error_body = '';
         if (ref($details) eq 'HASH') {
-          $code       = $details->{code} // 0;
-          $error_body = $details->{body} // '';
+          $code       = $details->{code} // $details->{status}  // 0;
+          $error_body = $details->{body} // $details->{content} // '';
         } elsif (eval { $details->can('code') }) {
           $code       = $details->code // 0;
           $error_body = $details->decoded_content // $details->content // '';
