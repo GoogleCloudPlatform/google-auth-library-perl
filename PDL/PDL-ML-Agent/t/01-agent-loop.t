@@ -16,7 +16,7 @@ subtest 'ToolRegistry schemas, approval hook, truncation, and core tools' => sub
         max_output    => 16,
         approval_hook => sub { my ($name, $args) = @_; return $name ne 'write_file' || ($args->{path} // '') eq $file; },
     );
-    $tools->register_core_tools;
+    $tools->register_core_tools(root => $dir);
     $tools->register(
         name    => 'boom',
         execute => sub { die "tool boom\n" },
@@ -37,6 +37,14 @@ subtest 'ToolRegistry schemas, approval hook, truncation, and core tools' => sub
     ok($w->{ok}, 'approved write_file succeeded');
     my $r = $tools->execute('read_file', { path => $file });
     is($r->{output}, 'hello', 'read_file round-trip');
+
+    my $esc = $tools->execute('read_file', { path => '/etc/passwd' });
+    ok(!$esc->{ok} && $esc->{error} =~ /escapes root/, 'read_file blocks path outside root');
+
+    my $no_hook = PDL::ML::Agent::ToolRegistry->new;
+    $no_hook->register_core_tools(root => $dir);
+    my $fail_closed = $no_hook->execute('write_file', { path => $file, content => 'x' });
+    ok(!$fail_closed->{ok} && $fail_closed->{error} =~ /no approval_hook/, 'mutating tool fails closed without approval_hook');
 
     my $unk = $tools->execute('no_such_tool', {});
     ok(!$unk->{ok}, 'unknown tool returns ok => 0');
