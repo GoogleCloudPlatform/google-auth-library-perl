@@ -253,6 +253,11 @@ sub to_array {
     return \@out;
 }
 
+sub from_array {
+    my ($class, @args) = @_;
+    return $class->from_rows(@args);
+}
+
 __PACKAGE__->register_loader('array',   sub { my ($c, @a) = @_; $c->from_array(@a) });
 __PACKAGE__->register_loader('jsonl',   sub { my ($c, @a) = @_; $c->from_jsonl(@a) });
 __PACKAGE__->register_loader('parquet', sub { my ($c, @a) = @_; $c->from_parquet(@a) });

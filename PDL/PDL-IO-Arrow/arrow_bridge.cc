@@ -545,9 +545,34 @@ private:
     int64_t                        cur_offset_;
 };
 
+/* Wrapper RecordBatchReader that keeps Parquet FileReader & infile alive
+ * for exported C Data Interface ArrowArrayStream consumers even after
+ * pdl_arrow_stream_close() is called. Member declaration order ensures
+ * inner_ is destroyed before pq_reader_ and infile_. */
+class ParquetOwningReader : public arrow::RecordBatchReader {
+public:
+    ParquetOwningReader(std::shared_ptr<arrow::io::ReadableFile> infile,
+                        std::shared_ptr<parquet::arrow::FileReader> pq_reader,
+                        std::shared_ptr<arrow::RecordBatchReader> inner)
+        : infile_(std::move(infile)),
+          pq_reader_(std::move(pq_reader)),
+          inner_(std::move(inner)) {}
+
+    std::shared_ptr<arrow::Schema> schema() const override { return inner_->schema(); }
+
+    arrow::Status ReadNext(std::shared_ptr<arrow::RecordBatch>* out) override {
+        return inner_->ReadNext(out);
+    }
+
+private:
+    std::shared_ptr<arrow::io::ReadableFile>    infile_;
+    std::shared_ptr<parquet::arrow::FileReader> pq_reader_;
+    std::shared_ptr<arrow::RecordBatchReader>   inner_;
+};
+
 struct PdlArrowStream {
     std::shared_ptr<arrow::io::ReadableFile>     infile;
-    std::unique_ptr<parquet::arrow::FileReader>  pq_reader;
+    std::shared_ptr<parquet::arrow::FileReader>  pq_reader;
     std::shared_ptr<arrow::RecordBatchReader>    reader;
 };
 
@@ -600,7 +625,7 @@ PdlArrowStream* pdl_arrow_stream_open(const char* path, int format,
             delete st;
             return nullptr;
         }
-        st->pq_reader = std::move(*build_res);
+        st->pq_reader = std::shared_ptr<parquet::arrow::FileReader>(std::move(*build_res));
 
         std::shared_ptr<arrow::Schema> schema;
         auto sc_st = st->pq_reader->GetSchema(&schema);
@@ -624,7 +649,7 @@ PdlArrowStream* pdl_arrow_stream_open(const char* path, int format,
             delete st;
             return nullptr;
         }
-        st->reader = std::move(*rbr_res);
+        st->reader = std::make_shared<ParquetOwningReader>(st->infile, st->pq_reader, std::move(*rbr_res));
         return st;
     }
 

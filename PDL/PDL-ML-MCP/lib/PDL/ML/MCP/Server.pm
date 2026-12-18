@@ -141,12 +141,12 @@ PDL::ML::MCP::Server - Pure-Perl Model Context Protocol (MCP) stdio server for P
 
     use PDL::ML::MCP::Server;
 
-    my $srv = PDL::ML::MCP::Server->new(name => "pdl-ml-mcp", version => "0.001");
+    my $srv = PDL::ML::MCP::Server->new(name => 'pdl-ml-mcp', version => '0.001');
     $srv->register_tool(
-        name        => "add",
-        description => "Add two numbers",
-        schema      => { type => "object", properties => { a => { type => "number" }, b => { type => "number" } } },
-        handler     => sub { my ($args) = @_; return $args->{a} + $args->{b}; },
+        name         => 'add',
+        description  => 'Add two numbers',
+        input_schema => { type => 'object', properties => { a => { type => 'number' }, b => { type => 'number' } } },
+        cb           => sub { my ($args) = @_; return $args->{a} + $args->{b}; },
     );
     $srv->run_stdio;  # reads JSON-RPC 2.0 lines from STDIN, writes to STDOUT
 
