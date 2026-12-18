@@ -1,0 +1,5 @@
+Revision history for Perl extension DBI::EventLoop::EV.
+
+0.01  2026-12-03
+    - Initial release implementing DBI::EventLoop::EV on top of
+      DBI::EventLoop and EV.
