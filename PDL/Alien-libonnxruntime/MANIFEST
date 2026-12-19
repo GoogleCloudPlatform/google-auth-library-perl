@@ -1,9 +1,0 @@
-alienfile
-Changes
-lib/Alien/libonnxruntime.pm
-LICENSE
-Makefile.PL
-MANIFEST
-MANIFEST.SKIP
-README.md
-t/00-load.t

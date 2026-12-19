@@ -1,9 +1,0 @@
-alienfile
-Changes
-lib/Alien/MLPack.pm
-LICENSE
-Makefile.PL
-MANIFEST
-MANIFEST.SKIP
-README.md
-t/00-load.t
