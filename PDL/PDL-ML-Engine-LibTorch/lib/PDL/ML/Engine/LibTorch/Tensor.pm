@@ -8,7 +8,7 @@ use Scalar::Util qw(blessed);
 use PDL::Lite;
 use PDL::ML::Engine::LibTorch ();
 
-our $VERSION = '0.015';
+our $VERSION = '0.016';
 
 my %PDL_TO_CODE = (
     float    => 0,

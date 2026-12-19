@@ -1,5 +1,9 @@
 Revision history for Google-Auth
 
+0.154  2026-12-19
+        - Disable HTTP proxy on default GCE metadata transport and enforce 1s on_gce probe timeout.
+        - Fall back to HTTP::Tiny status/content fields in credential error handling.
+
 0.153  2026-12-07
         - Switch license to the same terms as Perl itself (perl_5) and sync inline POD VERSION/LICENSE headers.
         - Rewrite README.md with accurate quick-start installation instructions and add Debian/Ubuntu/Rocky verification Dockerfiles.

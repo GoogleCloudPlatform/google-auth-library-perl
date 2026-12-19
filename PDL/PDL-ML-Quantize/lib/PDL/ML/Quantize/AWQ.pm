@@ -7,7 +7,7 @@ use Carp qw(croak);
 use Exporter 'import';
 use PDL::LiteF;
 
-our $VERSION = '0.014';
+our $VERSION = '0.015';
 
 our @EXPORT_OK = qw(
     search_awq_scales

@@ -1,5 +1,9 @@
 Revision history for Google::gRPC
 
+0.113  2026-12-19
+        - Add server-side streaming with StreamContext.
+        - Fix streaming request handling, HTTP/2 framing, headers, and trailers.
+
 0.112  2026-12-07
         - Switch license to the same terms as Perl itself (perl_5) and sync inline POD VERSION/LICENSE headers.
         - Rewrite README.md with accurate HTTP/2 engine prerequisites and quick-start installation instructions, and add Debian/Ubuntu/Rocky verification Dockerfiles.
