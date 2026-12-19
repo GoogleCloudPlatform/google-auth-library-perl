@@ -11,7 +11,7 @@ use PDL::Slices;
 use PDL::Bad;
 use XSLoader;
 
-our $VERSION = '0.016';
+our $VERSION = '0.017';
 
 XSLoader::load('PDL::IO::Arrow', $VERSION);
 
