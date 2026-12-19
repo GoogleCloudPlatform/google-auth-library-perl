@@ -4,7 +4,7 @@ This directory bundles the Perl Data Language (PDL) I/O, ML, edge inference, and
 
 > **CI & Mirrors:** Each distribution is simultaneously mirrored and continuously tested (Linux, macOS, and Windows where supported) under `https://github.com/PDLPorters/<repo>`.
 
-## `Alien::*` Native Library Dependencies (12)
+## `Alien::*` Native Library Dependencies (11)
 
 | Distribution | Mirror / CI |
 | --- | --- |
@@ -19,7 +19,6 @@ This directory bundles the Perl Data Language (PDL) I/O, ML, edge inference, and
 | `Alien-SentencePiece` | https://github.com/PDLPorters/Alien-SentencePiece |
 | `Alien-TensorRT` | https://github.com/PDLPorters/Alien-TensorRT |
 | `Alien-TensorRT-EdgeLLM` | https://github.com/PDLPorters/Alien-TensorRT-EdgeLLM |
-| `Alien-XGBoost` | https://github.com/PDLPorters/Alien-XGBoost |
 
 ## `PDL::IO::*` Data & Model Formats (6)
 
