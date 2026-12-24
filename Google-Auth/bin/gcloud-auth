@@ -543,20 +543,15 @@ sub do_revoke {
     my $revoke_uri = $ENV{GOOGLE_AUTH_REVOKE_URI}
       // 'https://oauth2.googleapis.com/revoke';
 
-    # We need an LWP::UserAgent or similar.
-    # Let's see if we can use Google::Auth::UserRefreshCredentials->ua or just LWP directly.
-    # UserRefreshCredentials doesn't expose UA easily without instance.
-    # Let's check Google::Auth::RetryHelper or invent one.
+    require HTTP::Tiny;
+    my $ua  = HTTP::Tiny->new(verify_SSL => 1);
+    my $res = $ua->post_form($revoke_uri, {token => $refresh_token});
 
-    require LWP::UserAgent;
-    my $ua = LWP::UserAgent->new();
-
-    my $res = $ua->post($revoke_uri, {token => $refresh_token});
-
-    if ($res->is_success) {
+    if ($res->{success}) {
       $log->info('Token revocation request successful');
     } else {
-      $log->warnf('Token revocation request failed: %s', $res->status_line);
+      $log->warnf('Token revocation request failed: %s %s',
+        $res->{status}, $res->{reason});
 
       # We proceed to delete locally anyway? Yes, common practice.
     }
