@@ -324,13 +324,14 @@ subtest 'gcloud-auth revoke' => sub {
   ok(-f File::Spec->catfile($store_dir, 'default.json'),
     'Token file exists before revoke');
 
-  # Mock LWP::UserAgent to avoid real HTTP revoke call
+  # Mock HTTP::Tiny to avoid real HTTP revoke call
+  require HTTP::Tiny;
   require Test::MockModule;
-  my $mock_ua = Test::MockModule->new('LWP::UserAgent');
+  my $mock_ua = Test::MockModule->new('HTTP::Tiny');
 
-  # Mock post to return success
+  # Mock post_form to return success
   $mock_ua->mock(
-    'post',
+    'post_form',
     sub {
       my ($self, $uri, $params) = @_;
       is(
@@ -341,8 +342,12 @@ subtest 'gcloud-auth revoke' => sub {
       is($params->{token}, 'mock_refresh_token',
         'Correct token sent for revocation');
 
-      require HTTP::Response;
-      return HTTP::Response->new(200, 'OK');
+      return {
+        success => 1,
+        status  => 200,
+        reason  => 'OK',
+        content => '',
+      };
     });
 
   my ($stdout, $stderr, @result);
