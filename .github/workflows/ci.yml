@@ -243,6 +243,11 @@ jobs:
             Test::Deep
             Test::MockModule
 
+      - name: Ensure Clone XS is installed in Strawberry site/lib
+        shell: pwsh
+        run: |
+          cpanm --notest --reinstall Clone
+
       - name: Build and Test Core Distributions
         shell: pwsh
         env:
