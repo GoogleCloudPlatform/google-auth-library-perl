@@ -172,6 +172,8 @@ jobs:
             Capture::Tiny
             Future
             URI
+            HTTP::Message
+            Clone
             AnyEvent
             Protocol::HTTP2
             File::Which
@@ -231,6 +233,8 @@ jobs:
             Capture::Tiny
             Future
             URI
+            HTTP::Message
+            Clone
             AnyEvent
             Protocol::HTTP2
             File::Which
