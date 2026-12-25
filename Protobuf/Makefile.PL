@@ -294,7 +294,7 @@ sub _probe_system_upb {
     my $force = $ENV{PROTOBUF_USE_SYSTEM_UPB} ? 1 : 0;
     my ($cflags, $libs) = ('', '');
 
-    if (system('pkg-config --atleast-version=29.0 upb 2>/dev/null') == 0) {
+    if (system('pkg-config --atleast-version=36.0 upb 2>/dev/null') == 0) {
         $cflags = `pkg-config --cflags upb 2>/dev/null` // '';
         $libs   = `pkg-config --libs upb 2>/dev/null`   // '';
         chomp($cflags, $libs);
@@ -446,9 +446,8 @@ sub MY::postamble {
         my $o_file = $pair->{o};
         next if $done_o{$o_file}++;
         my $compiler = '$(CC)';
-        # Using global $bazel_gen_include and $cmake_gen_include
-        my $bootstrap_define = "-DUPB_BOOTSTRAP_STAGE=0";
-        my $base_flags = "-I. -I$project_root -I$upb_dir -I$src_dir -I$third_party_dir -I" . File::Spec->catdir($third_party_dir, 'utf8_range') . " -I$bazel_gen_include -I$cmake_gen_include $bootstrap_define";
+        # Using global $cmake_gen_include (full minitables for Edition 2026 / json_enumvalue_options)
+        my $base_flags = "-I. -I$project_root -I$upb_dir -I$src_dir -I$third_party_dir -I" . File::Spec->catdir($third_party_dir, 'utf8_range') . " -I$cmake_gen_include";
         $base_flags =~ s{\\}{/}g if $main::is_win32;
 
         my $cflags = "";
@@ -676,7 +675,7 @@ sub MY::postamble {
     my $protoc_plugin_exe = $is_win32 ? "bin/protoc-gen-perl-pb.exe" : "bin/protoc-gen-perl-pb";
     my $plugin_upb_c = ($is_google3_dev && !$using_vendor)
         ? File::Spec->catfile($upb_generator_dir, "stage0", "third_party", "protobuf", "compiler", "plugin.upb.c")
-        : File::Spec->catfile($upb_generator_dir, "stage0", "google", "protobuf", "compiler", "plugin.upb.c");
+        : File::Spec->catfile($upb_generator_dir, "cmake", "google", "protobuf", "compiler", "plugin.upb_minitable.c");
     my $plugin_upb_o = "protoc/plugin.upb.o";
     my $descriptor_upb_c;
     if ($is_google3_dev && !$using_vendor) {
@@ -688,10 +687,12 @@ sub MY::postamble {
     }
     my $descriptor_upb_o = "protoc/descriptor.upb.o";
 
-    my $bootstrap_define = $is_google3_dev ? "" : "-DUPB_BOOTSTRAP_STAGE=0";
-    my $protoc_cflags = "-g -fPIC -D_GNU_SOURCE -std=c++20 -Wall $bootstrap_define -DPROTOBUF_PERL_VERSION=\\\"$VERSION\\\" $sanitizer_flags";
+    my $protoc_cflags = "-g -fPIC -D_GNU_SOURCE -std=c++20 -Wall -DPROTOBUF_PERL_VERSION=\\\"$VERSION\\\" $sanitizer_flags";
     my $g3_inc = $is_google3_dev ? "-I../../.." : "";
-    my $protoc_inc = "-I. -I./protoc -I$project_root -I$upb_dir -I$src_dir -I$third_party_dir -I" . File::Spec->catdir($third_party_dir, 'utf8_range') . " -I" . $bazel_gen_include . " -I" . $cmake_gen_include . " -I" . File::Spec->catdir($upb_generator_dir, 'stage0') . " -I$Config{archlibexp}/CORE $g3_inc $main::mac_inc";
+    my $protoc_gen_inc = ($is_google3_dev && !$using_vendor)
+        ? File::Spec->catdir($upb_generator_dir, 'stage0')
+        : File::Spec->catdir($upb_generator_dir, 'cmake');
+    my $protoc_inc = "-I. -I./protoc -I$project_root -I$upb_dir -I$src_dir -I$third_party_dir -I" . File::Spec->catdir($third_party_dir, 'utf8_range') . " -I" . $cmake_gen_include . " -I" . $protoc_gen_inc . " -I$Config{archlibexp}/CORE $g3_inc $main::mac_inc";
 
     foreach my $i (0 .. $#plugin_srcs) {
         $make_frag .= main::_render_tt('protoc_plugin_compile', {
@@ -704,7 +705,7 @@ sub MY::postamble {
     }
 
     # Rules for upb plugin objects
-    $make_frag .= "$plugin_upb_o: $plugin_upb_c\n\t\$(CC) -fPIC -I. -I$project_root -I$upb_dir -I" . File::Spec->catdir($upb_generator_dir, 'stage0') . " -I" . $bazel_gen_include . " -O2 -c $plugin_upb_c -o $plugin_upb_o\n\n";
+    $make_frag .= "$plugin_upb_o: $plugin_upb_c\n\t\$(CC) -fPIC -I. -I$project_root -I$upb_dir -I" . $protoc_gen_inc . " -I" . $cmake_gen_include . " -O2 -c $plugin_upb_c -o $plugin_upb_o\n\n";
 
     my $absl_libs = "";
     $make_frag .= main::_render_tt('protoc_plugin_link', {
@@ -903,11 +904,11 @@ WriteMakefile(
     },
     AUTHOR            => 'C.J. Collier <cjac@colliertech.org>',
     LICENSE           => 'perl_5',
-    DEFINE            => '-DUPB_BOOTSTRAP_STAGE=0' . ($is_google3_dev ? ' -DGOOGLE3' : ''),
+    DEFINE            => ($is_google3_dev ? '-DGOOGLE3' : ''),
     INC               => do {
         my $inc = $use_system_upb
             ? "-I. -I$project_root -I$src_dir -I$libcoro_dir $system_upb_cflags -I\$(PERL_INC)$mac_inc"
-            : "-I. -I$project_root -I$upb_dir -I$src_dir -I$third_party_dir -I$libcoro_dir -I" . File::Spec->catdir($third_party_dir, 'utf8_range') . " -I$bazel_gen_include -I$cmake_gen_include -I\$(PERL_INC)$mac_inc";
+            : "-I. -I$project_root -I$upb_dir -I$src_dir -I$third_party_dir -I$libcoro_dir -I" . File::Spec->catdir($third_party_dir, 'utf8_range') . " -I$cmake_gen_include -I\$(PERL_INC)$mac_inc";
         $inc =~ s{\\}{/}g if $is_win32;
         $inc;
     },
