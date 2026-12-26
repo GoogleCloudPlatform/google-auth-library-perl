@@ -181,4 +181,37 @@ subtest 'Pluggable WIF Error Handling' => sub {
   ok($@, 'throws when pluggable command fails to execute or exits with error');
 };
 
+# Pure string handling, so it is checked on every platform.
+subtest 'Windows command line splitting and quoting' => sub {
+  my $class = 'Google::Auth::ExternalAccountCredentials::Pluggable';
+  my $split = $class->can('_split_windows_command');
+  my $quote = $class->can('_quote_windows_arg');
+
+  my @cases = (
+    ['C:\bin\tool.exe --flag',        ['C:\bin\tool.exe',           '--flag']],
+    ['"C:\Program Files\tool.exe" a', ['C:\Program Files\tool.exe', 'a']],
+    ['tool {\"a\":1}',                ['tool',                      '{"a":1}']],
+    ['tool "two  words" ""',          ['tool', 'two  words',    '']],
+    ['tool "C:\dir\\\\" next',        ['tool', 'C:\dir' . '\\', 'next']],
+    ['  tool  ',                      ['tool']],
+    ['tool "unbalanced',              []],
+  );
+  for my $case (@cases) {
+    my ($command, $expected) = @$case;
+    is_deeply([$split->($command)], $expected, 'splits: ' . $command);
+  }
+
+  for my $arg (
+    'plain',   'C:\dir\file', '', 'two words',
+    '{"a":1}', 'a\"b',        'ends in slash \\'
+    )
+  {
+    is_deeply(
+      [$split->('tool ' . $quote->($arg))],
+      ['tool', $arg],
+      'quoting round-trips: ' . $arg
+    );
+  }
+};
+
 done_testing();

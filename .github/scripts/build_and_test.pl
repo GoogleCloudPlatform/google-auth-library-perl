@@ -45,7 +45,9 @@ my $j_flag = ($num_cores > 1) ? "-j$num_cores" : "";
 if ($^O eq 'MSWin32') {
     # $ENV{PERL_CPANM_OPT} = "--prefer-source";
     for my $lib_dir (@INC) {
-        for my $pkg (qw(Package/Stash/XS Clone Params/Util List/MoreUtils/XS Protobuf Auth)) {
+        # Only purge XS modules that have a pure-Perl fallback (or that we rebuild
+        # below). Clone has none, and HTTP::Headers needs it.
+        for my $pkg (qw(Package/Stash/XS Params/Util List/MoreUtils/XS Protobuf Auth)) {
             my $xs_dir = File::Spec->catdir($lib_dir, "auto", split(/\//, $pkg));
             if (-d $xs_dir) {
                 eval { rmtree($xs_dir); };
@@ -125,7 +127,14 @@ sub build_package {
     eval { rmtree("_inline"); };
     find(sub { unlink $_ if /\.(o|obj|so|dll|def|bs|a|lib|csc|xsc)$/i || $_ eq "Protobuf.c" || $_ eq "Auth.c" || $_ eq "XS.c" }, ".");
     my $top_dir = File::Spec->rel2abs("..");
-    find(sub { unlink $_ if /\.(so|dll)$/i }, $top_dir);
+    # Skip <repo>/local: CI installs CPAN dependencies (with their DLLs) there.
+    my $deps_dir = File::Spec->catdir($top_dir, 'local');
+    find({
+        wanted     => sub { unlink $_ if /\.(so|dll)$/i },
+        preprocess => sub {
+            return grep { File::Spec->canonpath(File::Spec->catfile($File::Find::dir, $_)) ne $deps_dir } @_;
+        },
+    }, $top_dir);
 
     unless ($ENV{CI_SKIP_DEPS}) {
         my @cpanm_cmd = ($^O eq 'MSWin32') ? ($^X, '-S', 'cpanm') : ('cpanm');
@@ -161,11 +170,11 @@ sub build_package {
     local $ENV{DYLD_LIBRARY_PATH} = join(':', $abs_pkg_arch, $abs_arch, $abs_cur, $ENV{DYLD_LIBRARY_PATH} || ());
 
     local $ENV{PROTOBUF_DEBUG} = 1;
-    local $ENV{RELEASE_TESTING} = 1;
-    local $ENV{AUTHOR_TESTING} = 1;
+    local $ENV{RELEASE_TESTING} = 1 unless $ENV{CI_SKIP_XT};
+    local $ENV{AUTHOR_TESTING} = 1 unless $ENV{CI_SKIP_XT};
 
     my @test_dirs = ('t/');
-    push @test_dirs, 'xt/' if -d 'xt';
+    push @test_dirs, 'xt/' if -d 'xt' && !$ENV{CI_SKIP_XT};
     
     if (-f 'MYMETA.yml' && ! -f 'META.yml') {
         require File::Copy;
