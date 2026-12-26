@@ -27,6 +27,50 @@ use Log::Any         qw($log);
 use Text::ParseWords qw(shellwords);
 use Config;
 
+# Splits a command line the way Windows programs do: a backslash is literal
+# unless it precedes a double quote. shellwords() would treat the separators in
+# C:\path\to\program.exe as escapes and drop them.
+sub _split_windows_command {
+  my ($command) = @_;
+  my @words;
+  my $word;
+  my $in_quotes = 0;
+  while ($command =~ /\G(?:(\\+)(?=")|(")|(\s+)|([^\\"\s]+|\\+))/gc) {
+    my ($slashes, $quote, $space, $text) = ($1, $2, $3, $4);
+    if (defined $slashes) {
+      my $count = length $slashes;
+      $word .= '\\' x int($count / 2);
+      if ($count % 2) {
+        $command =~ /\G"/gc;
+        $word .= '"';
+      }
+    } elsif (defined $quote) {
+      $in_quotes = !$in_quotes;
+      $word //= '';
+    } elsif (defined $text) {
+      $word .= $text;
+    } elsif ($in_quotes) {
+      $word .= $space;
+    } elsif (defined $word) {
+      push @words, $word;
+      undef $word;
+    }
+  }
+  return if $in_quotes;    # Unbalanced quotes; shellwords() does the same
+  push @words, $word if defined $word;
+  return @words;
+}
+
+# Quotes one argument so a Windows program receives it unchanged. Perl's list
+# form of system() does not escape embedded double quotes on Windows.
+sub _quote_windows_arg {
+  my ($arg) = @_;
+  return $arg if length $arg && $arg !~ /[\s"]/;
+  $arg                               =~ s/(\\*)"/$1$1\\"/g;
+  $arg                               =~ s/(\\+)\z/$1$1/;
+  return '"' . $arg . '"';
+}
+
 sub retrieve_subject_token {
   my ($self) = @_;
 
@@ -61,7 +105,9 @@ sub retrieve_subject_token {
   }
 
   # Parse command into words, respecting quotes and escapes
-  my @words      = shellwords($command);
+  my $is_windows = $^O eq 'MSWin32';
+  my @words =
+    $is_windows ? _split_windows_command($command) : shellwords($command);
   my $executable = $words[0];
 
   if (!defined $executable) {
@@ -92,11 +138,15 @@ sub retrieve_subject_token {
       "Executable not found or not executable: $executable");
   }
 
-  # `@words` are automatically de-tainted by shellwords.
+  # `@words` are automatically de-tainted by the splitting above.
   # We use indirect object syntax with system to avoid invoking the shell,
   # preventing shell injection even if arguments contain metacharacters.
 
   $log->infof('Executing Pluggable credential command: %s', $command);
+
+  if ($is_windows) {
+    @words = ($words[0], map { _quote_windows_arg($_) } @words[1 .. $#words]);
+  }
 
   my $timeout = $exec->{timeout_millis} ? $exec->{timeout_millis} / 1000 : 30;
   my ($stdout, $stderr, $exit);

@@ -2,6 +2,7 @@ use 5.006;
 use strict;
 use warnings;
 use ExtUtils::MakeMaker;
+use File::Spec;
 
 my $has_nghttp2 = 0;
 my $pkg_config_cflags = '';
@@ -25,13 +26,13 @@ for my $dir (@search_dirs) {
     }
 }
 
-my $pkg_check = `pkg-config --exists libnghttp2 2>/dev/null; echo $?`;
-chomp($pkg_check) if defined $pkg_check;
-
-if (!$has_nghttp2 && defined $pkg_check && $pkg_check eq '0') {
+# Use system()'s status: "echo $?" in backticks interpolates Perl's own $?.
+my $devnull = File::Spec->devnull;
+if (!$has_nghttp2
+    && system("pkg-config --exists libnghttp2 >$devnull 2>&1") == 0) {
     $has_nghttp2 = 1;
-    $pkg_config_cflags = `pkg-config --cflags libnghttp2 2>/dev/null`;
-    $pkg_config_libs   = `pkg-config --libs libnghttp2 2>/dev/null`;
+    $pkg_config_cflags = `pkg-config --cflags libnghttp2 2>$devnull`;
+    $pkg_config_libs   = `pkg-config --libs libnghttp2 2>$devnull`;
     chomp($pkg_config_cflags) if defined $pkg_config_cflags;
     chomp($pkg_config_libs) if defined $pkg_config_libs;
 }
