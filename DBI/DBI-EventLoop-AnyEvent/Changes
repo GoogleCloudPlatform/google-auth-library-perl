@@ -1,0 +1,5 @@
+Revision history for Perl extension DBI::EventLoop::AnyEvent.
+
+0.01  2026-12-03
+    - Initial release implementing DBI::EventLoop::AnyEvent on top of
+      DBI::EventLoop and AnyEvent.

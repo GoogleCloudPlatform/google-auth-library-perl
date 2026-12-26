@@ -1,0 +1,5 @@
+Revision history for Perl extension DBI::EventLoop::Mojo.
+
+0.01  2026-12-03
+    - Initial release implementing DBI::EventLoop::Mojo on top of
+      DBI::EventLoop and Mojo::IOLoop.
