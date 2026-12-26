@@ -1,0 +1,5 @@
+Revision history for DBD::BigQuery
+
+0.01  2026-12-02
+        - Initial DBI driver for Google Cloud BigQuery (REST Jobs Query API v2).
+        - Supports ADC/OAuth 2.0 via Google::Auth, parameterized queries, and pagination.
