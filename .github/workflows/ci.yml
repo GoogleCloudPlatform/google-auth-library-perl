@@ -243,14 +243,6 @@ jobs:
             Test::Deep
             Test::MockModule
 
-      - name: Ensure Clone XS is installed in Strawberry site/lib
-        shell: pwsh
-        run: |
-          Remove-Item -Recurse -Force -ErrorAction SilentlyContinue local\lib\perl5\Clone*, local\lib\perl5\MSWin32-x64-multi-thread\Clone*, local\lib\perl5\MSWin32-x64-multi-thread\auto\Clone
-          Remove-Item Env:PERL_LOCAL_LIB_ROOT, Env:PERL_MM_OPT, Env:PERL_MB_OPT -ErrorAction SilentlyContinue
-          cpanm --notest --reinstall Clone
-          perl -MClone -MHTTP::Headers -e 'print "CLONE_AND_HTTP_HEADERS_OK\n"'
-
       - name: Build and Test Core Distributions
         shell: pwsh
         env:
