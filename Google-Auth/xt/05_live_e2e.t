@@ -16,7 +16,7 @@
 use strict;
 use warnings;
 use Test::More;
-use LWP::UserAgent;
+use HTTP::Tiny;
 use JSON::PP;
 
 unless ($ENV{AUTHOR_TESTING}) {
@@ -58,18 +58,19 @@ if ($@) {
   ok($token, "Successfully fetched access token");
 
   # Verify token validity using tokeninfo endpoint
-  my $ua = LWP::UserAgent->new();
+  my $ua = HTTP::Tiny->new(verify_SSL => 1);
   my $res =
-    $ua->get("https://oauth2.googleapis.com/tokeninfo?access_token=$token");
+    $ua->get('https://oauth2.googleapis.com/tokeninfo?access_token=' . $token);
 
-  if ($res->is_success) {
-    pass("Access token is valid (tokeninfo accepted it)");
-    my $info = decode_json($res->decoded_content);
-    diag("Token scopes: " . $info->{scope});
-    diag("Expires in: " . $info->{expires_in});
+  if ($res->{success}) {
+    pass('Access token is valid (tokeninfo accepted it)');
+    my $info = decode_json($res->{content});
+    diag('Token scopes: ' . ($info->{scope}    // ''));
+    diag('Expires in: ' . ($info->{expires_in} // ''));
   } else {
-    fail("Access token invalid or tokeninfo failed: " . $res->status_line);
-    diag($res->decoded_content);
+    fail('Access token invalid or tokeninfo failed: ' .
+        $res->{status} . ' ' . $res->{reason});
+    diag($res->{content});
   }
 }
 
