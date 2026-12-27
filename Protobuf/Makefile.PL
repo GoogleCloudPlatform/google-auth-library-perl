@@ -214,15 +214,15 @@ if ($is_win32) {
     }
 }
 print "Auto-detected protoc path: $our_protoc_path\n";
-if (!-f 't/data/test_descriptor.bin') {
+our $has_protoc = 0;
+if ($ENV{PROTOBUF_NO_PROTOC}) {
+    warn "WARNING: PROTOBUF_NO_PROTOC=1 set; using pre-built t/fixtures/*.bin descriptors and skipping protoc codegen tests.\n";
+} else {
     my $pv = `$our_protoc_path --version 2>&1`;
-    if ($? != 0 || !defined $pv || $pv !~ /libprotoc/i) {
-        my $msg = "protoc is required to build and test Protobuf (install protobuf-compiler / mingw-w64-ucrt-x86_64-protobuf / brew install protobuf, or set PROTOBUF_NO_PROTOC=1 to bypass)\n";
-        if ($ENV{PROTOBUF_NO_PROTOC}) {
-            warn "WARNING: $msg";
-        } else {
-            die $msg;
-        }
+    if ($? == 0 && defined $pv && $pv =~ /libprotoc/i) {
+        $has_protoc = 1;
+    } else {
+        warn "WARNING: protoc not found; using pre-built t/fixtures/*.bin descriptors and skipping protoc codegen tests (install protobuf-compiler / brew install protobuf / choco install protoc to enable them).\n";
     }
 }
 # --- End Path Macros ---
@@ -236,6 +236,7 @@ sub _render_tt {
     my ($block_name, $vars) = @_;
     $vars ||= {};
     $vars->{PROTOC} ||= $our_protoc_path;
+    $vars->{has_protoc} = $has_protoc unless exists $vars->{has_protoc};
     $vars->{is_win32} = $is_win32;
     $vars->{is_darwin} = $is_darwin;
     if (!$tt) {
