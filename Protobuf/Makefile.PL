@@ -307,13 +307,15 @@ sub _probe_system_upb {
             $cflags .= " $uc" if length $uc;
             $libs   .= " $ul" if length $ul;
         }
-        my @inc_dirs = ($cflags =~ /-I(\S+)/g);
+        my @inc_dirs = (($cflags =~ /-I(\S+)/g), '/usr/include', '/usr/local/include');
         my $has_minitable_hdr = grep { -f "$_/google/protobuf/descriptor.upb_minitable.h" } @inc_dirs;
         return (1, $cflags, $libs) if length $libs && $has_minitable_hdr;
     }
 
     # Header + library fallback probe (e.g. Debian sid libupb-dev without upb.pc)
-    my $has_hdr = (-f '/usr/include/upb/mem/arena.h' || -f '/usr/local/include/upb/mem/arena.h');
+    my @std_inc = ('/usr/include', '/usr/local/include');
+    my $has_hdr = (grep { -f "$_/upb/mem/arena.h" } @std_inc)
+        && (grep { -f "$_/google/protobuf/descriptor.upb_minitable.h" } @std_inc);
     my $has_lib = scalar(glob('/usr/lib/*/libupb.so* /usr/lib/*/libupb.a /usr/lib/libupb.so* /usr/local/lib/libupb.*'));
     if ($has_hdr && $has_lib) {
         $libs = '-lupb';
