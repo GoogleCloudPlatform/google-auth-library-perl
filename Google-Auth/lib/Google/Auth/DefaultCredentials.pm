@@ -119,24 +119,18 @@ sub from_well_known_path {
   my ($self, $scopes, %options) = @_;
   $self = ref $self ? $self : $self->new();
 
-  my $env  = $self->environment;
-  my $home = $ENV{HOME};
-  if ($^O eq 'MSWin32') {
-    $home = $ENV{APPDATA};
+  my $config_dir = $self->environment->CLOUD_SDK_CONFIG_DIR;
+  if (!$config_dir) {
+    if ($^O eq 'MSWin32') {
+      $config_dir = $ENV{APPDATA};
+    } elsif ($ENV{HOME}) {
+      $config_dir = File::Spec->catdir($ENV{HOME}, '.config');
+    }
   }
+  return unless $config_dir;
 
-  return unless $home;
-
-  my $well_known_file;
-  if ($^O eq 'MSWin32') {
-    $well_known_file = File::Spec->catfile($home, 'gcloud',
-      'application_default_credentials.json');
-  } else {
-    my $config_dir = $env->CLOUD_SDK_CONFIG_DIR
-      || File::Spec->catdir($home, '.config');
-    $well_known_file = File::Spec->catfile($config_dir, 'gcloud',
-      'application_default_credentials.json');
-  }
+  my $well_known_file = File::Spec->catfile($config_dir, 'gcloud',
+    'application_default_credentials.json');
 
   if (-f $well_known_file) {
     return $self->make_creds(

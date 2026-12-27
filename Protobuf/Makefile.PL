@@ -290,6 +290,7 @@ our $system_upb_libs   = '';
 
 sub _probe_system_upb {
     return (0, '', '') if $ENV{PROTOBUF_USE_VENDORED_UPB};
+    return (0, '', '') if $^O eq 'darwin' && !$ENV{PROTOBUF_USE_SYSTEM_UPB};
 
     my $force = $ENV{PROTOBUF_USE_SYSTEM_UPB} ? 1 : 0;
     my ($cflags, $libs) = ('', '');
@@ -305,7 +306,9 @@ sub _probe_system_upb {
             $cflags .= " $uc" if length $uc;
             $libs   .= " $ul" if length $ul;
         }
-        return (1, $cflags, $libs) if length $libs;
+        my @inc_dirs = ($cflags =~ /-I(\S+)/g);
+        my $has_minitable_hdr = grep { -f "$_/google/protobuf/descriptor.upb_minitable.h" } @inc_dirs;
+        return (1, $cflags, $libs) if length $libs && $has_minitable_hdr;
     }
 
     # Header + library fallback probe (e.g. Debian sid libupb-dev without upb.pc)
@@ -692,7 +695,9 @@ sub MY::postamble {
     my $protoc_gen_inc = ($is_google3_dev && !$using_vendor)
         ? File::Spec->catdir($upb_generator_dir, 'stage0')
         : File::Spec->catdir($upb_generator_dir, 'cmake');
-    my $protoc_inc = "-I. -I./protoc -I$project_root -I$upb_dir -I$src_dir -I$third_party_dir -I" . File::Spec->catdir($third_party_dir, 'utf8_range') . " -I" . $cmake_gen_include . " -I" . $protoc_gen_inc . " -I$Config{archlibexp}/CORE $g3_inc $main::mac_inc";
+    my $protoc_inc = $use_system_upb
+        ? "-I. -I./protoc -I$project_root -I$src_dir $system_upb_cflags -I" . $cmake_gen_include . " -I" . $protoc_gen_inc . " -I$Config{archlibexp}/CORE $g3_inc $main::mac_inc"
+        : "-I. -I./protoc -I$project_root -I$upb_dir -I$src_dir -I$third_party_dir -I" . File::Spec->catdir($third_party_dir, 'utf8_range') . " -I" . $cmake_gen_include . " -I" . $protoc_gen_inc . " -I$Config{archlibexp}/CORE $g3_inc $main::mac_inc";
 
     foreach my $i (0 .. $#plugin_srcs) {
         $make_frag .= main::_render_tt('protoc_plugin_compile', {
@@ -707,7 +712,7 @@ sub MY::postamble {
     # Rules for upb plugin objects
     $make_frag .= "$plugin_upb_o: $plugin_upb_c\n\t\$(CC) -fPIC -I. -I$project_root -I$upb_dir -I" . $protoc_gen_inc . " -I" . $cmake_gen_include . " -O2 -c $plugin_upb_c -o $plugin_upb_o\n\n";
 
-    my $absl_libs = "";
+    my $absl_libs = $use_system_upb ? $system_upb_libs : "";
     $make_frag .= main::_render_tt('protoc_plugin_link', {
         exe => $protoc_plugin_exe,
         obj => join(" ", @plugin_objs) . " $plugin_upb_o",

@@ -128,4 +128,27 @@ subtest 'from_env with non-existent file' => sub {
   delete $ENV{GOOGLE_APPLICATION_CREDENTIALS};
 };
 
+subtest 'from_well_known_path honours CLOUDSDK_CONFIG' => sub {
+  my $config_dir = File::Temp::tempdir(CLEANUP => 1);
+  my $gcloud_dir = File::Spec->catdir($config_dir, 'gcloud');
+  mkdir $gcloud_dir or die 'Cannot create ' . $gcloud_dir . ': ' . $!;
+  my $adc_file =
+    File::Spec->catfile($gcloud_dir, 'application_default_credentials.json');
+  open my $fh, '>', $adc_file or die 'Cannot write ' . $adc_file . ': ' . $!;
+  print $fh encode_json({
+    type          => 'authorized_user',
+    client_id     => 'config-dir-client',
+    client_secret => 'mock-secret',
+    refresh_token => 'mock-refresh',
+  });
+  close $fh or die 'Cannot close ' . $adc_file . ': ' . $!;
+
+  local $ENV{CLOUDSDK_CONFIG} = $config_dir;
+  my $creds =
+    eval { Google::Auth::DefaultCredentials->new->from_well_known_path() };
+  is($@, '', 'no exception thrown');
+  ok($creds, 'credentials found under CLOUDSDK_CONFIG')
+    and is($creds->client_id, 'config-dir-client', 'client_id matches');
+};
+
 done_testing();
